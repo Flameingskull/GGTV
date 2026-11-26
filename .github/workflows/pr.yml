@@ -1,0 +1,22 @@
+name: Check pull request
+
+# Pull requests (including the build's own check/<version> draft PR, forks and Dependabot): compile and test only.
+# No secrets, no release. It lives in its own workflow so it doesn't advance build.yml's run number, which the build
+# number is made from.
+
+on:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      # Every source file belongs to an audit area, so the audits can't quietly skip code, and every finding in a
+      # ledger names its issue.
+      - name: Check audit coverage
+        run: python3 -I .github/scripts/audit_coverage.py --findings
+      - name: Build and test
+        run: bash .github/scripts/ci-build.sh check

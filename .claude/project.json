@@ -1,0 +1,29 @@
+{
+  "_comment": "Everything project-specific that the build scripts need, in one place. The workflow in .claude/ is generic; fill these in when the stack is chosen (see CLAUDE.md, 'Project profile'). Paths are repo-relative with forward slashes.",
+  "product": "GGTV",
+  "repo": "Flameingskull/GGTV",
+  "roadmap": "docs/plans/2026-11-26-roadmap.md",
+  "roadmapHistory": "docs/plans/archive/2026-11-26-roadmap-history.md",
+
+  "_sources": "Folders whose files are app source: every one must be in an audit area (docs/audit/areas.txt). Empty until the stack exists.",
+  "sourceRoots": [],
+  "sourceExtensions": [],
+
+  "_userFacing": "Path prefixes where a change is something a person experiences (screens, output, stored data). A gate whose changes touch none of these runs only the code-auditor.",
+  "userFacingRoots": [],
+
+  "_protected": "Lines a change must never touch (standing rule 1): ids existing installs or users depend on, the signing or release setup. Each entry: paths (globs), pattern (regex), message.",
+  "protected": [
+    {
+      "paths": [".github/workflows/*.yml"],
+      "pattern": "BUILD_OFFSET",
+      "message": "touches BUILD_OFFSET (standing rule 1: the build number only ever increases)"
+    }
+  ],
+
+  "_forbidden": "Patterns an added line may not contain, outside the listed exceptions (for example raw colours outside the theme file). Each entry: paths (globs), except (globs), pattern (regex), message.",
+  "forbidden": [],
+
+  "_release": "Regexes every release must have an asset matching. ci-build.sh can add the app's own artefact (add its pattern here).",
+  "releaseAssets": ["-source\\.zip$", "-source\\.tar\\.gz$", "^SHA256SUMS\\.txt$"]
+}

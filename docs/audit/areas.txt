@@ -1,0 +1,7 @@
+# Which audit area owns each source file. Paths are repository-relative, with forward slashes.
+# Every source file (sourceRoots and sourceExtensions in .claude/project.json) belongs to exactly one area;
+# .github/scripts/audit_coverage.py checks it. Areas are named for what a person does with that part of the product,
+# and come from the design document's parts once there is code. Format:
+#
+# [area-name]
+# src/path/File.ext

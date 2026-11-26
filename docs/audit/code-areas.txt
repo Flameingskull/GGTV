@@ -1,0 +1,11 @@
+# Extra areas for /code-audit, beyond the areas in areas.txt. Paths and globs are relative to the repository root.
+# audit_coverage.py expands each one, and each must match at least one file, so add the `tests` area with the first
+# test file (for example `tests/**/*.ext`), and the stack's build files to `build-release` when they exist.
+
+[build-release]
+.github/workflows/*.yml
+.github/scripts/*
+.github/dependabot.yml
+.github/ISSUE_TEMPLATE/*.yml
+.gitignore
+opencode.json

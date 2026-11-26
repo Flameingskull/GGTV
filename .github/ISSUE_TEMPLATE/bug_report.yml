@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in GGTV isn't working as it should.
+labels: [bug, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe the problem. Screenshots or recordings help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: GGTV version
+      description: The release you're using, e.g. GGTV 0.1.12.
+  - type: input
+    id: device
+    attributes:
+      label: Device, system and version
+      placeholder: e.g. Windows 11, Chrome 131
+  - type: dropdown
+    id: impact
+    attributes:
+      label: How bad is it?
+      options:
+        - It crashes or data is lost
+        - A feature is broken or unusable
+        - Minor or cosmetic

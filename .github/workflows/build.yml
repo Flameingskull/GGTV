@@ -1,0 +1,152 @@
+name: Build and release
+
+# Releases only. Pull request checks live in pr.yml so they don't advance this workflow's run number, which the build
+# number is made from. A push that changes only the workflow's own files (docs, .claude/, .github/, the coder's rules)
+# releases nothing: there is nothing new for a person to install.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '.claude/**'
+      - '.github/**'
+      - '.nimbalyst/**'
+      - '**/*.md'
+      - 'opencode.json'
+      - '.gitignore'
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # One release at a time, in push order, and never two for the same commit.
+    concurrency:
+      group: release-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: read
+    env:
+      # The build number is run number + BUILD_OFFSET and must only ever increase (standing rule 1).
+      BUILD_OFFSET: 0
+      VERSION_PREFIX: "0.1."
+      PRODUCT: GGTV
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history and tags, so the release post can list every commit since the previous build.
+          fetch-depth: 0
+
+      - name: Skip a commit that already has a release
+        id: guard
+        run: |
+          EXISTING=$(git tag --points-at HEAD --list 'build-*' | head -1)
+          if [ -n "$EXISTING" ]; then
+            echo "::notice::$GITHUB_SHA was already released as $EXISTING; this run publishes nothing."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set version
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          BUILD=$((GITHUB_RUN_NUMBER + BUILD_OFFSET))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "VERSION=${VERSION_PREFIX}${BUILD}" >> "$GITHUB_ENV"
+
+      - name: Check audit coverage
+        id: coverage
+        if: steps.guard.outputs.skip != 'true'
+        run: python3 -I .github/scripts/audit_coverage.py --findings 2>&1 | tee -a build.log; exit "${PIPESTATUS[0]}"
+
+      - name: Build, test and package
+        id: build
+        if: steps.guard.outputs.skip != 'true'
+        run: bash .github/scripts/ci-build.sh release 2>&1 | tee -a build.log; exit "${PIPESTATUS[0]}"
+
+      - name: Package release files
+        if: success() && steps.guard.outputs.skip != 'true'
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix="$PRODUCT-$VERSION/" -o "dist/$PRODUCT-$VERSION-source.zip" HEAD
+          git archive --format=tar.gz --prefix="$PRODUCT-$VERSION/" -o "dist/$PRODUCT-$VERSION-source.tar.gz" HEAD
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+
+      - name: Keep release files as build artifact
+        if: success() && steps.guard.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PRODUCT }}-${{ env.VERSION }}
+          path: dist/*
+
+      # The release post = RELEASE_NOTES.md (the hand-written update list for this build) + issues resolved + a table
+      # of the attached files + the commits since the previous build.
+      - name: Write release post
+        if: success() && steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PREV=$(git describe --tags --abbrev=0 --match 'build-*' HEAD^ 2>/dev/null || true)
+          RANGE=${PREV:+$PREV..}HEAD
+          size() { numfmt --to=iec --suffix=B "$(stat -c %s "dist/$1")"; }
+          ISSUES=$(git log --format=%B "$RANGE" | grep -oiE '(fix(es|ed)?|close[sd]?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | sort -un || true)
+          {
+            echo "# $PRODUCT $VERSION"
+            echo
+            echo "**Build $BUILD** · $(date -u '+%d %B %Y') · commit [\`${GITHUB_SHA::7}\`](${{ github.server_url }}/${{ github.repository }}/commit/$GITHUB_SHA)"
+            echo
+            if [ -s RELEASE_NOTES.md ]; then cat RELEASE_NOTES.md; else echo "_No release notes were written for this build._"; fi
+            echo
+            if [ -n "$ISSUES" ]; then
+              echo "## Issues resolved"
+              echo
+              for n in $ISSUES; do
+                line=$(gh issue view "$n" -R "$GITHUB_REPOSITORY" --json title,labels \
+                  --jq '(if any(.labels[]; .name == "bug") then "Bug fix" else "Feature" end) + ": " + .title' 2>/dev/null || echo "")
+                echo "- #$n ${line}"
+              done
+              echo
+            fi
+            echo "## Files"
+            echo
+            echo "| File | Size |"
+            echo "| --- | --- |"
+            for f in $(ls dist); do echo "| \`$f\` | $(size "$f") |"; done
+            echo
+            echo "## Commits in this build"
+            echo
+            git log --no-merges --format="- %s (\`%h\`)" "$RANGE"
+            if [ -n "$PREV" ]; then
+              echo
+              echo "**Full changes:** ${{ github.server_url }}/${{ github.repository }}/compare/$PREV...build-$BUILD"
+            fi
+          } > release-post.md
+
+      - name: Publish release
+        if: success() && steps.guard.outputs.skip != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ env.BUILD }}
+          name: ${{ env.PRODUCT }} ${{ env.VERSION }}
+          body_path: release-post.md
+          files: dist/*
+
+      # Writes the result and build log to the ci-logs branch so they can be read with plain git (watch-ci.ps1).
+      - name: Record build result
+        if: always() && steps.guard.outputs.skip != 'true'
+        run: |
+          RESULT="${{ steps.build.outcome }}"
+          if [ "${{ steps.coverage.outcome }}" = "failure" ]; then RESULT=failure; fi
+          SHA="${{ github.sha }}"
+          mkdir -p /tmp/ci && cd /tmp/ci
+          git init -q
+          git config user.name "ggtv-ci"
+          git config user.email "ggtv-ci@users.noreply.github.com"
+          echo "run=${{ github.run_number }} build=${BUILD:-?} sha=$SHA result=$RESULT" > status.txt
+          if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
+            grep -E "error:|FAILURE|FAILED|Exception|Traceback|AssertionError|Caused by|audit coverage: .*problem" "$GITHUB_WORKSPACE/build.log" | head -300 > errors.txt || true
+            tail -400 "$GITHUB_WORKSPACE/build.log" > build-tail.log
+          fi
+          git add -A && git commit -qm "CI run ${{ github.run_number }}: $RESULT"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:ci-logs

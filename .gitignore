@@ -1,0 +1,15 @@
+.DS_Store
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+*.keystore
+*.jks
+*.pem
+*.key
+dist/
+.claude/settings.local.json
+.claude/plugins/
+.nimbalyst/
+nimbalyst-local/

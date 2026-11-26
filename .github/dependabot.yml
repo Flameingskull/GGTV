@@ -1,0 +1,18 @@
+# Keeps the Actions (and, once the stack is chosen, the dependencies) current: standing rule 6.
+#
+# Guardrails: Dependabot only ever edits version strings and `uses:` tags. It must never change BUILD_OFFSET or any
+# protected setting in .claude/project.json. Its pull requests run pr.yml only (no secrets, no release), so nothing
+# publishes until the owner merges.
+#
+# When the stack is chosen, add its ecosystem here (npm, pip, gradle, ...), grouping packages that must move together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
