@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Every source file belongs to an audit area, so the audits can't quietly skip code, and every finding in a
       # ledger names its issue.
       - name: Check audit coverage
