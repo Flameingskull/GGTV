@@ -9,11 +9,24 @@ FlexNotes project on 2026-11-26. It's generic: nothing in `.claude/` depends on 
 
 ## Project profile
 
-**Not decided yet (owner, 2026-11-26).** The owner will add a design document for the whole project in a new session.
-It goes in `docs/reference/`, and is analysed into the roadmap, the feature list (GitHub issues) and this profile
-(`docs/process/plans.md`, "Starting from a design document"). Until then there is no app code, no stack and no build.
+**What it is:** GGTV is a channel service that runs as one container beside Jellyfin. It turns each user's
+started-but-unfinished content into user-defined channels in Jellyfin's Live TV guide, with an auto-updated Jellyfin
+playlist per channel for clients without Live TV. Jellyfin delivers all media. Sources:
+`docs/reference/2026-11-26-design.md` and its acceptance criteria, `docs/reference/2026-11-26-requirements.md`.
 
-When the stack is chosen, in the same commit:
+**Stack (owner, 2026-11-26): TypeScript end to end.** Node 22, Fastify and SQLite (better-sqlite3) for the service;
+React and Vite for the GUI, served by the same container. Planned layout: `server/src` and `web/src`, with tests beside
+each. CI is the compiler: tsc, ESLint, Vitest and the Docker image build, run by `.github/scripts/ci-build.sh`.
+**A release ships** the image on GHCR (`ghcr.io/flameingskull/ggtv:<version>` and `:latest`) and a
+`docker-compose.yml`, plus the source and checksums. There's no app code yet: the skeleton issue in build 1 of the
+roadmap sets the stack up and carries out the checklist below.
+
+**Identifiers existing installs depend on (standing rule 1, never change):** port 8410; the `/data` volume and the
+SQLite file name inside it; the image name; the URL paths of the channel list, guide and channel streams that Jellyfin
+has registered; the webhook path `/hooks/jellyfin`; each channel's `tvg-id`; mirror playlist ids; the file holding the
+at-rest encryption key. The build that creates each one adds it to `protected` in `.claude/project.json`.
+
+When the stack is set up (build 1), in the same commit:
 - fill in this section: the stack, where the source lives, how it's built and tested, what a release ships, and the
   identifiers existing users depend on (they become standing rule 1's "never change" list);
 - set `sourceRoots`, `sourceExtensions`, `userFacingRoots`, `protected`, `forbidden` and `releaseAssets` in
@@ -38,7 +51,11 @@ When the stack is chosen, in the same commit:
    (`docs/`, `.claude/`, `.github/`, Markdown, `opencode.json`) releases nothing (`build.yml`'s `paths-ignore`).
 3. **Dedicated agents own the backlog.** Bugs and feature requests are GitHub issues, managed by the project agents
    in `.claude/agents/` ("Backlog agents" below).
-4. **Look and feel:** set by the design document once it's in. Until then, nothing is decided.
+4. **Look and feel:** the design document sets no visual style. Its GUI principles bind every screen: no hidden
+   settings (every setting shown with its default, a one-line explanation and a reset, applied without a restart);
+   every automatic action visible and reversible (activity log, undo for watch-state writes); test before you trust
+   (a check that shows the result for the Jellyfin connection, the tuner and the Webhook plugin); scriptable (the GUI
+   only uses the REST API). The GUI never selects channels or controls playback.
 5. **Log every significant gap.** Whenever any agent (or the main session) finds a significant gap, missing
    feature or function, or a more stable or maintainable way of doing something, it searches for an existing issue.
    If there isn't one, it files a feature request (`enhancement`, `needs-triage`) and mentions it in its report.
@@ -102,9 +119,34 @@ When the stack is chosen, in the same commit:
 
 ## Product direction
 
-Empty until the design document is analysed. Owner decisions about what GGTV is and how it behaves go here, dated,
-one short paragraph each. Two principles carry over from the owner's earlier project as defaults until the design
-document says otherwise (the build skills apply them at every step, `.claude/skills/build-core/SKILL.md`):
+Owner decisions about what GGTV is and how it behaves, dated, one short paragraph each.
+
+- **2026-11-26, purpose (design, "Summary", "Goals and non-goals").** GGTV gives each viewer continuation channels:
+  only started-but-unfinished content, in strict order, advancing only while someone watches. Not broadcast, no
+  recommendations of unstarted content, no recording or DVR. After setup it needs no human input.
+- **2026-11-26, acceptance criteria.** The four requirement blocks (`docs/reference/2026-11-26-requirements.md`) are the
+  acceptance criteria. Where the design narrows them, the design decides, and the narrowed part is an open issue.
+- **2026-11-26, Jellyfin delivers all media (design, "How a channel is presented to Jellyfin").** GGTV never stores,
+  transcodes or streams video. It stitches Jellyfin's own HLS segments into a live playlist per channel. A byte-joined
+  fallback is allowed only if the feasibility test requires it. GGTV depends only on Jellyfin's HTTP API, its M3U
+  tuner and XMLTV support, and the Webhook plugin.
+- **2026-11-26, watching happens only in the viewer's client.** The GUI creates and manages channels, configures GGTV
+  and shows status. It has no channel selection and no playback controls.
+- **2026-11-26, users and visibility.** 2 to 5 Jellyfin users, with both private and shared channels. Per-user channels
+  are the default, so the guide stays truthful and progress goes to the right person. Shared channels are an admin
+  feature, filtered per viewer, and each viewer keeps their own progress.
+- **2026-11-26, access.** The GUI is reached on the home network only (`http://<server>:8410`). There's no reverse-proxy
+  or remote-access work. Channel endpoints stay on the LAN/Docker network.
+- **2026-11-26, metadata.** There's no TMDb key for now. Enrichment stays optional, Jellyfin's own metadata comes first,
+  and manual overrides work without a key. FINDINGS.md reports which fields are native, looked up or unavailable.
+- **2026-11-26, clients (the client matrix).** Live TV: Jellyfin web, Jellyfin desktop, Android TV, Android,
+  Streamyfin, Moonfin. Mirror playlists: Findroid. Channel up/down, number entry and the now/next overlay are client
+  features fed by GGTV's channel numbers and guide data, and are checked in the client matrix.
+- **2026-11-26, deferred from v1 (design).** Between-episode idents and an "off air" card would mean GGTV producing
+  video, so v1 leaves out idents and hides empty channels. Both are open `needs-info` issues with options.
+
+Two principles carry over from the owner's earlier project (the build skills apply them at every step,
+`.claude/skills/build-core/SKILL.md`):
 
 - **Human first, value-add only.** Every display, function and feature must suit real people, not just technically
   work: real dates people read ("Mon 27 Oct"), never counters like "day 12 of 56"; text that lays out the same way for
