@@ -76,8 +76,11 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 
 ## Running
 
-- Nothing in the repository may change while an order runs. The wrapper puts back any other file that changed (a
-  roadmap edit was lost this way) and fails the order with exit 2.
+- While an order runs, only paths `opencode.json` refuses the coder (docs, `.claude/`, the big Markdown files, the
+  lockfile) may change: the wrapper leaves those alone (2026-11-27; a roadmap edit was once lost before this). Any
+  other file that changes is put back and the order fails with exit 2.
+- 2026-11-27: build orders go through the coder worker (`queue-orders.ps1`), which no Claude session owns, so a usage
+  limit doesn't stop them. Queue each item as soon as its orders exist.
 - OpenCode waits on its standard input for more of the message. Started from inside another shell's pipeline it never
   sends a request and times out with an empty log. `run-orders.ps1` gives each run an empty input; run a single order
   from the PowerShell tool directly.
@@ -86,3 +89,9 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   `nimbalyst-local/` (outside the build folders) as stray; `AGENTS.md` says the same.
 - 2026-11-27: the coder sometimes re-reads a file it just wrote and reports "already exists, stopped", or runs
   `git diff` on a new untracked file, sees nothing and ends with no report. Judge such orders by their patch.
+- 2026-11-27: when one line is a prefix of another in the same file (`FROM node:22-bookworm-slim` twice), put the
+  next line in the find so it is unique whatever order runs first (75-2 worked first time).
+- 2026-11-27: one-line text pins (a `FROM` tag, a comment) are reliable single-run orders; review them with a `grep`
+  on the working tree as well as the patch.
+- 2026-11-27: never ask the coder to run a command its permissions refuse. In the #78 probe, after three refused
+  `find` calls it repeated one glob call 934 times instead of reporting (#87).

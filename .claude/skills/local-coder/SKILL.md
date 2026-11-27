@@ -105,29 +105,43 @@ gets to choose; the coder never decides).
 
 ## 3. Run it
 
-The **main session** runs orders, one at a time, in order, in the background, and waits for the notification without
-polling. An item's orders go as one queue:
+The **main session** hands orders to the **coder worker**, never to a background task of its own session (owner,
+2026-11-27: Claude's usage limits must never stop the coder). `queue-orders.ps1` queues the job and starts
+`coder-worker.ps1` if it isn't running, in a process no Claude session owns, so the coder carries on through a usage
+limit, a restart or a closed session. The worker runs one job at a time, in the order they were queued. An item's
+orders go as one job; queue each item as soon as its orders are written (`build-core`, "Rules"):
 
 ```powershell
-pwsh -NoProfile -File .claude/scripts/run-orders.ps1 -Dir nimbalyst-local/work-orders/<version> -Item <issue>
-pwsh -NoProfile -File .claude/scripts/run-orders.ps1 -Orders "<order>,<order>"     # corrections, or a named few
-pwsh -NoProfile -File .claude/scripts/run-orders.ps1 -Queue <folder>/stage-1.queue   # several items
+pwsh -NoProfile -File .claude/scripts/queue-orders.ps1 -Dir nimbalyst-local/work-orders/<version> -Item <issue> -Wait
+pwsh -NoProfile -File .claude/scripts/queue-orders.ps1 -Orders "<order>,<order>" -Wait     # corrections, or a named few
+pwsh -NoProfile -File .claude/scripts/queue-orders.ps1 -Queue <folder>/stage-1.queue -Wait   # several items
+pwsh -NoProfile -File .claude/scripts/queue-orders.ps1 -WaitFor <id>     # a job queued earlier
+pwsh -NoProfile -File .claude/scripts/queue-orders.ps1 -Status           # the worker, queued, running, done
 ```
 
-It runs each order through `local-coder.ps1` exactly as a single run would, saves that order's own change as
+Run a `-Wait` call as a background command and wait for its notification without polling. It prints
+`run-orders.ps1`'s own summary and exits with its code (0 clean, 1 an item stopped, 3 no model, 4 nothing to run),
+or 5 (the worker was interrupted mid-order), 6 (still running when the wait ran out: the worker carries on, so wait
+again with `-WaitFor`) or 7 (the worker couldn't start). The queue's files are in `nimbalyst-local/coder-queue/`.
+
+The worker runs `run-orders.ps1`, which runs each order through `local-coder.ps1` exactly as a single run would, saves that order's own change as
 `<order>.patch`, and **stops the item** at the first order that exits non-zero, strays outside its file list, reports
 a Status other than `done`, has a "no" in its checklist, or changes nothing. It writes `<item>.run.md`: one line per
 order and each coder report without its transcript. Options pass through: `-Model provider/model`, `-Variant <level>`
 (the model's own reasoning level, only if it has levels), `-TimeoutMinutes` (default 60). Exit 3 means no model: stop
 and ask the owner.
 
-A single order can still be run directly (`local-coder.ps1 -Order <order>`), from the PowerShell tool. It writes
-`<order>.result.md` and `<order>.log` (the full transcript). Its exit codes: 0 done; 1 failed or timed out; 2 it
-changed files outside the order, which were put back; 3 no model; 4 the order is malformed.
+A single order can still be run directly (`local-coder.ps1 -Order <order>`), from the PowerShell tool, for a probe
+or a one-off; build orders go through the worker. It writes `<order>.result.md` and `<order>.log` (the full
+transcript). Its exit codes: 0 done; 1 failed or timed out; 2 it changed files outside the order, which were put
+back; 3 no model; 4 the order is malformed.
 
-**Nothing in the repository changes while an order runs** (`build-core`, "Rules"): the wrapper can't tell your edit
-from the coder's, puts it back, and fails the order with exit 2. After an exit 2, look at the order's patch before
-re-running: the coder's own change may already be there.
+**What may change while an order runs** (`build-core`, "Rules"): only the paths `opencode.json` refuses the coder
+(`docs/`, `.claude/`, `CLAUDE.md`, `README.md`, `RELEASE_NOTES.md`, the lockfile and its other `edit` denies). The
+wrapper leaves those out of its stray check, so the main session may write documents and notes at any time. Any
+other file that changes during a run looks like the coder's stray edit: the wrapper puts it back and fails the order
+with exit 2. After an exit 2, look at the order's patch before re-running: the coder's own change may already be
+there.
 
 ## 4. Review, then accept or correct
 

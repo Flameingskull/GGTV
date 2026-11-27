@@ -47,12 +47,25 @@ at triage, at the choice of items, in every brief and in the review.
   the app doesn't meet yet is filed as an issue (rule 5) and goes into the roadmap. Never publish an empty release.
 - **Done means green.** Nothing is written into the roadmap, the release notes, a tracker item or `state.md` as shipped
   before its release run has passed.
-- **Nothing changes in the repository while orders run.** `local-coder.ps1` treats any file that changes during a run,
-  other than the order's own, as the coder straying: it puts the file back, deletes a new one, and fails the order.
-  Edit documents, the roadmap, agent notes, the code map and `CLAUDE.md` only between runs. `nimbalyst-local/` is
-  ignored by git, so the build folder is always safe to write: jobs that may overlap a run (Design, Review, Fix)
-  write only there and to GitHub, and put what they learned under "Lessons" in their file. For the same reason no
-  order runs while a gate's auditors are working: they audit the working tree and write ledgers.
+- **Claude's usage limits never stop the coder (owner, 2026-11-27).** Orders go to the **coder worker**
+  (`queue-orders.ps1`, which starts `coder-worker.ps1` in a process no Claude session owns), never to a background
+  task of the session: a usage limit, a restart or a closed session doesn't stop them. And work is **queued ahead**:
+  every chosen item is designed as early as its dependencies allow, and its orders are queued the moment they're
+  written, without waiting for an earlier item's review or gate. So when a limit pauses Claude, the coder still has
+  everything designed so far to work through; reviews and gates catch up after the reset.
+- **What may change while the coder works.** `local-coder.ps1` treats any file that changes during a run, other than
+  the order's own, as the coder straying: it puts the file back, deletes a new one, and fails the order. The
+  exception is every path `opencode.json` already refuses the coder (`docs/`, `.claude/`, `CLAUDE.md`, `README.md`,
+  `RELEASE_NOTES.md`, the lockfile and the rest of its `edit` denies): OpenCode stops the coder there itself, so the
+  wrapper leaves them alone, and the main session may write documents, the roadmap, agent notes, the code map and
+  ledgers at any time. Code, tests and build files the coder may edit still change only through orders.
+  `nimbalyst-local/` is ignored by git and always safe to write. A gate audits a **snapshot** of its commit
+  (`gate-pack.ps1 -Head`), so the worker keeps running during a gate too.
+- **Units: items that share a file are committed and gated together.** With queue-ahead, a later item's orders may
+  already have changed the working tree when an earlier item is committed. A commit names its files
+  (`git commit -- <files>`), so it's exact only if no other uncommitted item touches them. So items, or stages, that
+  change a common file form one **unit**: one commit, one gate. A unit is committed once all its orders and
+  corrections have run and been reviewed, even while the worker runs another unit's orders.
 - **Keep chat brief**: a line at each milestone, questions that need the owner, and the report.
 
 ## The build folder and its state
@@ -66,7 +79,7 @@ so nothing is lost to a usage limit, a crash or a re-read, and no job depends on
 | `backlog.md`, `clerk-worklist.md` | `backlog.py` | The open backlog on one line each; the tracker fields to check |
 | `triage-bugs.md`, `triage-features.md` | Triage jobs | The prioritised tables |
 | `<issue>.design.md`, `<issue>-<n>.md` | Design job | The design and its orders |
-| `<issue>.run.md`, `<order>.patch`, `<order>.result.md`, `<order>.log` | `run-orders.ps1` | What each order did |
+| `<issue>.run.md`, `<order>.patch`, `<order>.result.md`, `<order>.log` | `run-orders.ps1`, run by the coder worker | What each order did |
 | `<issue>.review.md`, `<issue>-<n>-fix1.md`, `<issue>-<n>.issue.md` | Review job | Verdicts, corrections, failure-issue drafts |
 | `gate/` (or `gate-<stage>/`) | `gate-pack.ps1`, Gate and Fix jobs | The pack, patches, findings, fix orders |
 | `clerk-closeout.md` | main session | The tracker changes to make after the release |
@@ -78,6 +91,7 @@ so nothing is lost to a usage limit, a crash or a re-read, and no job depends on
 - Command: /<build> <arguments>            Started: <date time>
 - Base ref: <sha the work is compared with>   Check branch: check/<version> (PR #<n> | not opened)
 - Coder: <model as OpenCode names it>, context <n>, GPU OK at <time>
+- Units: <unit>: #N #N (shared files) | ...   Worker jobs: <id> (<what>, done | queued | running) ...
 - Next step: <core step number and what exactly to do next>
 
 ## Items
@@ -252,22 +266,31 @@ until the Clerk finishes), add "set to `in-progress`" lines for the chosen items
 
 ### 4. Implement: design, the order queue, review
 
-Per item, bug fixes first, then features. Items that don't share a file can be designed in parallel; the coder runs
-one order at a time, whatever the item.
+Per item, bug fixes first, then features. **Design ahead:** launch every chosen item's Design job as soon as the
+choice is made, in parallel, except where an item builds on another's code (then it waits only for that design
+file, not for the code). The coder runs one order at a time, whatever the item. Group the items into **units**
+("Rules": items that share a file are one unit) and write the units into `state.md`.
 
 1. **Design job.** It writes the orders and `<issue>.design.md`.
-2. **Queue.** Run the item's orders as one background command and wait for its one notification:
-   `pwsh -NoProfile -File .claude/scripts/run-orders.ps1 -Dir <folder> -Item <issue>`
-   (several items at once: a queue file and `-Queue`; an item is skipped only if it shares a file with one that
-   stopped). It saves each order's own patch and stops the item at the first order that isn't clean. Exit 3 means no
-   model: stop and ask the owner. A run that stalls or is far slower than the others: run the coder preflight again
-   before treating the order as too big.
-3. **Review job** (first review). It judges every order that ran against that order's own patch and "Done when".
-4. **Corrections, once.** Run the correction orders, with any orders the item still has to run after them
+2. **Queue, straight away.** The moment an item's orders exist, queue them, without waiting for an earlier item's
+   review or gate:
+   `pwsh -NoProfile -File .claude/scripts/queue-orders.ps1 -Dir <folder> -Item <issue> -Wait`
+   as a background command (several items at once: `-Queue <file>`; an item is skipped only if it shares a file with
+   one that stopped). The worker runs jobs in the order they were queued, so queue in the build's order. It saves each
+   order's own patch and stops the item at the first order that isn't clean. `-Wait` gives one notification with
+   the result; if the session ends or the wait runs out (exit 6), the worker carries on: read the result later with
+   `-WaitFor <id>`, or see everything with `-Status`. Exit 3 means no model: the worker stops; ask the owner. Exit 5:
+   the worker was interrupted mid-order; look at that order's patch and the working tree before queueing it again. A
+   run that stalls or is far slower than the others: run the coder preflight again before treating the order as too
+   big.
+3. **Review job** (first review), as soon as the item's queue is done, even while the worker runs later items. It
+   judges every order that ran against that order's own patch and "Done when".
+4. **Corrections, once.** Queue the correction orders, with any orders the item still has to run after them
    (`-Orders "<fix>,<next>,..."`), then one **Review job** (corrections). That is the limit: whatever is still wrong is
    filed from the review's draft, and the item is held back only if its main function is broken or users' data
    is at risk (`build-audit`, step 5).
-5. Update the item's row in `state.md`.
+5. Update the item's row in `state.md`. When every item in a unit is reviewed, the unit goes to its gate and commit
+   (`/safe-build` commits per unit; the others at step 7), while the worker carries on with the next unit.
 
 Nobody but the coder edits code, and nobody pushes or closes issues before step 9.
 
@@ -289,7 +312,7 @@ Nobody but the coder edits code, and nobody pushes or closes issues before step 
 ### 6. The audit gate
 
 Invoke the `build-audit` skill with the build type and base ref: one audit by fresh auditors from the pack, one fix
-round, reviewed by its owner, never re-audited. `python .github/scripts/audit_coverage.py --findings` must pass. If
+round, reviewed by its owner, never re-audited. If the worker is still running other orders, commit the unit first and gate the commit (`-Head`), so the auditors read a snapshot. `python .github/scripts/audit_coverage.py --findings` must pass. If
 this version is at or past the full audit's next-due version in `CLAUDE.md` rule 8, say so as the command directs.
 
 ### 7. Release notes and commit
@@ -341,6 +364,7 @@ pwsh -NoProfile -File .claude/scripts/watch-ci.ps1 -Check     # in the backgroun
   `shipped` (features) or `done` (bugs); partly done issues left open with a progress comment already posted by the
   main session; every issue filed this build imported with its fields; the plan item's `dependsOn` and `progress`.
 - `python -I .claude/scripts/build-usage.py --label <version>` and keep its lines for the report.
+- Remove the gate snapshots: `git worktree remove --force` each `nimbalyst-local/gate-tree/*` (`git worktree list`).
 - Final `state.md`.
 
 ### 11. Report to the owner

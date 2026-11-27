@@ -29,3 +29,7 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
   the main session; name the step ids so the ci-logs result can include them.
 - 2026-11-27: a Node CLI entry is best a one-line call of an exported function (args in, exit code out, an io object
   for tests), so tests can import it without running it.
+- 2026-11-27: Docker Hub's tag API (`hub.docker.com/v2/repositories/library/node/tags`) gives the newest exact tag and
+  its digest; compare the digest with the moving tag's to show a pin changes nothing.
+- 2026-11-27: a repo-wide formatting order (#79) runs last in a build, after every other order, or the coder's new code
+  fails `format:check`.

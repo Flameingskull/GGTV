@@ -34,8 +34,15 @@ flowchart LR
 ## 1. Scope: the pack
 
 ```powershell
-pwsh -NoProfile -File .claude/scripts/gate-pack.ps1 -Version <version> -Base <base> -Issues <n,n> [-Out <folder>/gate-<stage>]
+pwsh -NoProfile -File .claude/scripts/gate-pack.ps1 -Version <version> -Base <base> [-Head <unit commit>] -Issues <n,n> [-Out <folder>/gate-<stage>]
 ```
+
+**A gate of a commit (`-Head`)** is the normal case while the coder worker is still running later orders (owner,
+2026-11-27: work is queued ahead so Claude's limits never stop the coder). The pack then names a snapshot,
+`nimbalyst-local/gate-tree/<sha>/` (a `git worktree` of that commit), and the auditors read the code there, never in
+the working tree. Ledgers and findings are still written in the main tree: `docs/` is refused to the coder, so the
+worker never touches them. Without `-Head` the gate reads the working tree, which is right only when the worker is
+idle (`queue-orders.ps1 -Status`).
 
 It writes `gate/pack.md` in the build folder (a `/safe-build` stage gives each gate its own folder with `-Out`): the
 base ref, every changed file with its audit area (untracked ones too, which `git diff` doesn't show), each item's title
@@ -103,7 +110,7 @@ the round is filed for a later build.
    type that owns the item, given the finding ids and the findings files' paths, never a pasted report. In
    `/slice-build`, the main session owns them.
 2. **Fix.** The Fix job writes the fix orders (`local-coder`, step 5): the finding restated, the exact fix, a test that
-   drives it, and the same pattern swept elsewhere. The main session runs them as one queue (`run-orders.ps1`), and one
+   drives it, and the same pattern swept elsewhere. The main session queues them as one job for the coder worker (`queue-orders.ps1`), and one
    **Review job** reviews each against its own patch, with at most one correction order per fix order, and no more.
    Neither certifies the fix nor edits a ledger.
 3. **Stop there.** No auditor re-check, no second round. Each finding the round didn't resolve goes to step 6 as an

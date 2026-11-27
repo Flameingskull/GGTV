@@ -78,8 +78,27 @@ if (Test-Path -LiteralPath $lock) {
 }
 Set-Content -LiteralPath $lock $PID
 
+# Paths OpenCode itself refuses the coder (the "deny" entries under permission.edit in opencode.json) can only be
+# changed by someone else, such as the main session writing docs or notes while an order runs. They are left out of
+# the stray check, so that work is never put back and the order isn't failed for it. OpenCode's "*" matches across
+# folders, so it becomes ".*" here.
+$coderDenied = @()
+try {
+    $oc = Get-Content -LiteralPath (Join-Path $repo 'opencode.json') -Raw | ConvertFrom-Json
+    foreach ($rule in $oc.permission.edit.PSObject.Properties) {
+        if ($rule.Value -eq 'deny') {
+            $coderDenied += '^' + (([regex]::Escape($rule.Name) -replace '\\\*', '.*') -replace '\\\?', '.') + '$'
+        }
+    }
+} catch { $coderDenied = @() }
+function Test-CoderDenied([string] $path) {
+    foreach ($re in $coderDenied) { if ($path -match $re) { return $true } }
+    $false
+}
+
 function Get-DirtyFiles {
-    git status --porcelain=v1 -uall --no-renames | ForEach-Object { $_.Substring(3).Trim('"') }
+    git status --porcelain=v1 -uall --no-renames | ForEach-Object { $_.Substring(3).Trim('"') } |
+        Where-Object { -not (Test-CoderDenied $_) }
 }
 
 $stash = Join-Path ([IO.Path]::GetTempPath()) "local-coder-$([guid]::NewGuid())"

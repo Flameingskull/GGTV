@@ -38,9 +38,16 @@ their briefs, and every step. This file says what `/safe-build` changes, and its
 - **Size each stage with its gate.** A stage is implementation + audit gate + one fix round. The gate has a floor
   whatever the size of the change, so a small stage can cost more to gate than to build: group small items that touch
   the same audit areas into one stage. This lowers how much fits in a build, on purpose.
-- **Checkpoint every stage.** After a stage is implemented, reviewed and through its gate, commit it locally with its
-  `Fixes` / `Closes` / `Refs` lines, push it to the check branch, and write `state.md`. A committed stage has always
-  passed and can ship as it is. Then decide whether the next stage still fits: a stretch stage starts only if the
+- **Checkpoint every stage.** After a stage is implemented and reviewed, commit it locally with its `Fixes` /
+  `Closes` / `Refs` lines, gate that commit (`-Head`: the auditors read a snapshot while the worker carries on),
+  commit the gate's fix round on top, then push to the check branch and write `state.md`. A stage that is committed
+  and through its gate can ship as it is. Stages that change a common file are one unit (`build-core`, "Rules"):
+  one commit, one gate.
+- **Design and queue ahead, within the budget (owner, 2026-11-27).** The coder costs no usage, so every core stage is
+  designed and queued as early as it can be, and a stretch stage too when the budget at the choice clearly covers it.
+  Then a usage limit pauses only reviews and gates; the worker keeps coding. Orders the budget can't review and gate
+  never ship: the stage's diff is saved to `nimbalyst-local/held/<issue>-<version>.diff`, its files are put back
+  (`git restore`, new files deleted) once the worker is idle, and its issue stays open with its tracker item `ready`. Then decide whether the next stage still fits: a stretch stage starts only if the
   budget covers all three of its parts. If it doesn't, stop adding stages and go to release with what's committed.
 - **Cut stages, never the gate.** A stage that can't be gated doesn't ship. Auditors are never downgraded.
 - **Keep a reserve.** Hold about a quarter of the budget for the whole-build review, release notes, README and code
@@ -57,10 +64,10 @@ their briefs, and every step. This file says what `/safe-build` changes, and its
 | 1 Preflight | As written, and read the usage reports for sizing |
 | 2 Triage | As written; the Triage jobs also give a rough size per item (files, lines, orders) |
 | 3 Choose | Fit the recommendation to the budget, favouring stages and items that touch the same files. Lay it out as core and stretch stages, each with its issues, files and size, gate and one fix round included. No arguments: one multi-select question (size, stage and summary per item), "Everything recommended" first; if the owner chooses more than the budget allows, say which become stretch. `auto` or issue numbers: no question |
-| 4 Implement | Stage by stage. One queue per item, or one per stage with `-Queue` |
+| 4 Implement | Design ahead; queue each item for the coder worker as soon as its orders exist (one job per item, or per stage with `-Queue`), in stage order. Review each item when its job is done, while the worker runs the next |
 | 5 Review | Per stage, against the stage's base ref, while it's fresh. Before the push, once more on the whole build (`--base origin/main`) only where stages touched the same files |
-| 6 Gate | `build-audit` with `safe` and the stage's base ref, **once per stage, with fresh auditors each time** and its own folder (`gate-<stage>/`). If a full `/function-audit` is due (rule 8), run `/function-audit all` first |
-| 7 Notes and commit | Each stage is committed as it passes its gate. Release notes, README and roadmap are one last commit, from the reserve |
+| 6 Gate | `build-audit` with `safe`, the stage's base ref and its commit (`-Head`), **once per stage (or unit), with fresh auditors each time** and its own folder (`gate-<stage>/`). If a full `/function-audit` is due (rule 8), run `/function-audit all` first |
+| 7 Notes and commit | Each stage is committed once reviewed, then gated, and its fix round committed on top. Release notes, README and roadmap are one last commit, from the reserve |
 | 8 Check branch | Each stage's commit is pushed to the check branch as it lands, with `watch-ci.ps1 -Check` in the background, so errors surface while the next stage is designed. The final commit is checked too. Up to 3 attempts across steps 8 and 9, or fewer if the reserve runs out; then stop and report the errors |
 | 9 Push and watch | As written, once |
 | 10 Close out | As written; partly done issues get their progress comment |
