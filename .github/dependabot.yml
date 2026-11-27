@@ -39,7 +39,8 @@ updates:
       sqlite:
         patterns: ["better-sqlite3", "@types/better-sqlite3"]
 
-  # The image's base (node:22-bookworm-slim in the Dockerfile).
+  # The image's base: both Dockerfile stages name one exact Node 22 release (node:22.<minor>.<patch>-bookworm-slim,
+  # #75), so Dependabot proposes each newer Node 22 release. A new major stays the owner's choice.
   - package-ecosystem: docker
     directory: /
     schedule:

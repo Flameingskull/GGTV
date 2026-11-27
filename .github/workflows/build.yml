@@ -182,10 +182,8 @@ jobs:
       - name: Record build result
         if: always() && steps.guard.outputs.skip != 'true'
         run: |
-          RESULT="${{ steps.build.outcome }}"
-          if [ "${{ steps.coverage.outcome }}" = "failure" ]; then RESULT=failure; fi
-          if [ "${{ steps.push.outcome }}" = "failure" ] || [ "${{ steps.latest.outcome }}" = "failure" ]; then RESULT=failure; fi
-          if [ "${{ steps.assets.outcome }}" = "failure" ]; then RESULT=failure; fi
+          # The job's own status covers every earlier step, named or not (#77): success, failure or cancelled.
+          RESULT="${{ job.status }}"
           SHA="${{ github.sha }}"
           mkdir -p /tmp/ci && cd /tmp/ci
           git init -q

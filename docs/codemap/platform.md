@@ -34,7 +34,8 @@ Added in 0.1.1 (#11, #12). One line per file: what it holds.
 
 ## Image (`Dockerfile`, `.dockerignore`, `docker-entrypoint.sh`)
 
-- `Dockerfile`: two stages on `node:22-bookworm-slim`: build (npm ci, build both workspaces), then runtime with
+- `Dockerfile`: two stages on `node:22.23.5-bookworm-slim` (pinned, #75; Dependabot's docker entry proposes newer
+  Node 22 releases): build (npm ci, build both workspaces), then runtime with
   production dependencies, `VOLUME /data`, `EXPOSE 8410`, a `HEALTHCHECK` on `/healthz`.
 - `docker-entrypoint.sh`: started as root, hands `/data` to the `node` user (uid 1000), then drops root with
   `setpriv`; GGTV itself never runs as root.
