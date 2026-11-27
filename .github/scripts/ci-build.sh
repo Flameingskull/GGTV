@@ -7,13 +7,55 @@
 # Environment from build.yml: VERSION (e.g. 0.1.12) and BUILD (the build number). Everything this prints goes to
 # build.log, and lines with "error:" reach errors.txt on the ci-logs branch, so print each failure as an "error:" line.
 #
-# No stack is chosen yet (see CLAUDE.md, "Project profile"). When it is, replace the stub below with the real build and
-# tests, add the artefact's name pattern to releaseAssets in .claude/project.json, and add the stack's ecosystem to
-# .github/dependabot.yml. Until then CI checks only the workflow's own rules and releases the source alone.
+# The stack (#11): npm workspaces, server/ (Node 22, Fastify, SQLite) and web/ (React, Vite), checked with tsc, ESLint
+# and Vitest, then built into the image ghcr.io/flameingskull/ggtv and smoke-tested. This script never pushes the
+# image: build.yml does that for a release, and pull requests only build it (#12).
 set -euo pipefail
 MODE="${1:-check}"
-mkdir -p dist
+IMAGE="ghcr.io/flameingskull/ggtv"
+TAG="${VERSION:-0.0.0-dev}"
 
-echo "ci-build: mode=$MODE version=${VERSION:-none}"
-echo "ci-build: no stack configured yet, so there is nothing to compile or test."
-exit 0
+case "$MODE" in
+  check | release) ;;
+  *)
+    echo "error: ci-build: unknown mode '$MODE' (use check or release)"
+    exit 2
+    ;;
+esac
+if [ "$MODE" = release ] && [ -z "${VERSION:-}" ]; then
+  echo "error: ci-build: release mode needs VERSION (build.yml sets it)"
+  exit 1
+fi
+mkdir -p dist
+echo "ci-build: mode=$MODE version=$TAG"
+
+# Runs one step, and stops the build with an "error:" line naming the step if it fails.
+step() {
+  local name="$1"
+  shift
+  echo "ci-build: $name"
+  if ! "$@"; then
+    echo "error: ci-build: $name failed"
+    exit 1
+  fi
+}
+
+step "install" npm ci
+step "typecheck" npm run typecheck
+step "lint" npm run lint
+step "test" npm test
+step "build" npm run build
+step "docker image" docker build --build-arg "VERSION=$TAG" -t "$IMAGE:$TAG" .
+step "smoke test" bash .github/scripts/smoke-image.sh "$IMAGE:$TAG" "$TAG"
+
+# The release's docker-compose.yml, pinned to this version, checked by Compose itself (#12). A check run writes and
+# checks one for version 0.0.0 the same way, then deletes it, so a pull request catches a broken compose file too.
+if [ "$MODE" = release ]; then
+  step "compose file" node server/dist/release/write-compose.js "$VERSION" dist/docker-compose.yml
+  step "compose check" docker compose -f dist/docker-compose.yml config --quiet
+else
+  step "compose file" node server/dist/release/write-compose.js 0.0.0 dist/check-docker-compose.yml
+  step "compose check" docker compose -f dist/check-docker-compose.yml config --quiet
+  rm -f dist/check-docker-compose.yml
+fi
+echo "ci-build: done"

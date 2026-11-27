@@ -9,6 +9,8 @@
 *.pem
 *.key
 dist/
+node_modules/
+*.tsbuildinfo
 .claude/settings.local.json
 .claude/plugins/
 .nimbalyst/

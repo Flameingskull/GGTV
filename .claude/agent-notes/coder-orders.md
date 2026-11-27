@@ -60,6 +60,19 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 - A test written with fully qualified names gets shortened: say "keep the full names" or give the import in the same
   order.
 - Status "stopped" when the find isn't there: otherwise the coder edits something nearby instead.
+- 2026-11-27: keep a find block to the fewest unique lines, and avoid lines with a leading dot (`.claude/...`): the
+  coder retyped `.claude` as `.clude` three times and the edit never matched.
+- 2026-11-27: when the find is a marker followed by lines that must stay, name those lines in "Done when", or the
+  coder may delete them with the marker. Give each comment line in a long replacement its own check, plus the
+  result's line count: comment lines get dropped.
+- 2026-11-27: for a file a later order edits at its end, end "Done when" with "the file ends with a newline".
+- 2026-11-27: give a type's exact text in "Done when" when its optionality matters: the coder wrote `signal?:` for
+  `signal:`, and the tests then failed to type-check.
+- 2026-11-27: generate a build's orders from one data file that numbers them in run order, writes the queue files and
+  prints each order's size; split anything over about 2,500 characters with a marker line (a marker can sit mid-file,
+  such as `{/* SERVER PANEL */}` in JSX or `# RUNTIME STAGE` in a Dockerfile).
+- 2026-11-27: a queue's items follow file chains (one item per group of files that build on each other), so one
+  stopped order doesn't block unrelated files.
 
 ## Running
 
@@ -68,3 +81,8 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 - OpenCode waits on its standard input for more of the message. Started from inside another shell's pipeline it never
   sends a request and times out with an empty log. `run-orders.ps1` gives each run an empty input; run a single order
   from the PowerShell tool directly.
+- 2026-11-27: the coder once resolved an order's paths against the order's own folder and wrote into
+  `nimbalyst-local/`. `local-coder.ps1` now names the repository root in its message and treats new files under
+  `nimbalyst-local/` (outside the build folders) as stray; `AGENTS.md` says the same.
+- 2026-11-27: the coder sometimes re-reads a file it just wrote and reports "already exists, stopped", or runs
+  `git diff` on a new untracked file, sees nothing and ends with no report. Judge such orders by their patch.

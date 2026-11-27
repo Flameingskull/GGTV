@@ -15,7 +15,8 @@
       "*.jks": "deny",
       "*.pem": "deny",
       "*.key": "deny",
-      ".env*": "deny"
+      ".env*": "deny",
+      "package-lock.json": "deny"
     },
     "bash": {
       "*": "deny",
@@ -50,6 +51,15 @@
       "wget *": "deny",
       "npm *": "deny",
       "npx *": "deny",
+      "node *": "deny",
+      "tsc*": "deny",
+      "vite*": "deny",
+      "vitest*": "deny",
+      "eslint*": "deny",
+      "docker *": "deny",
+      "corepack *": "deny",
+      "bun *": "deny",
+      "deno *": "deny",
       "pnpm *": "deny",
       "yarn *": "deny",
       "pip *": "deny",

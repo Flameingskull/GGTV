@@ -12,3 +12,20 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
 - Release runs share one concurrency group and skip a commit that already has a `build-*` tag. A push that changes
   only docs and workflow files starts no release run (`build.yml`'s `paths-ignore`).
 - `gh issue view --json` takes `state`, not `status`. Write issue bodies to a file and pass `--body-file`.
+
+## Stack and orders (from 0.1.1)
+
+- 2026-11-27: before writing orders for new code, assemble the orders' exact text in a scratch folder outside the repo
+  and run install, typecheck, lint and tests there. Nothing in the repo changes, and each mistake it catches saves a
+  correction order or a CI cycle.
+- 2026-11-27: this PC's npm is newer than CI's and skips install scripts; use `npx -y npm@10` for installs and
+  lockfiles so better-sqlite3 builds and the lockfile matches CI.
+- 2026-11-27: the registry's latest majors (TypeScript 7, ESLint 10, Vite 8, Vitest 5) are past what typescript-eslint
+  8.x supports; pin the last majors together and let Dependabot's groups move them.
+- 2026-11-27: the harness's `.patch` files are CRLF and new files carry no `new file mode` header, so `git apply`
+  rejects them. Review by rebuilding the tree from the base commit with a small applier and diffing it against the
+  orders' simulated text: a whole queue in one pass, and it finds dropped lines a read of the patch misses.
+- 2026-11-27: work for a file the coder is denied (`build.yml`) goes in the design as exact find-and-insert hunks for
+  the main session; name the step ids so the ci-logs result can include them.
+- 2026-11-27: a Node CLI entry is best a one-line call of an exported function (args in, exit code out, an io object
+  for tests), so tests can import it without running it.

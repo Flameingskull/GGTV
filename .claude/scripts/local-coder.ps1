@@ -99,12 +99,25 @@ try {
 
     $dir = Split-Path $orderPath
     $log = Join-Path $dir "$name.log"
-    $message = "Carry out the attached work order ($name) exactly, following AGENTS.md. Finish with the REPORT block."
+    $message = "Carry out the attached work order ($name) exactly, following AGENTS.md. Every path in the order is " +
+        "relative to the repository root ($repo), never to the order's own folder: never create or edit anything " +
+        "under nimbalyst-local/. Finish with the REPORT block."
     $runArgs = @('run', "`"$message`"", '--model', $Model, '--dir', "`"$repo`"", '--title', "`"work order $name`"", '--file', "`"$orderPath`"")
     if ($Variant) { $runArgs += @('--variant', $Variant) }
     # OpenCode's own log shows provider errors that it otherwise retries silently.
     $ocLog = Join-Path $HOME '.local\share\opencode\log\opencode.log'
     $ocLogStart = if (Test-Path -LiteralPath $ocLog) { (Get-Item -LiteralPath $ocLog).Length } else { 0 }
+    # nimbalyst-local/ is ignored by git, so Get-DirtyFiles can't see a file the coder writes there by mistake
+    # (it once resolved an order's paths against the order's own folder). Remember what's there, outside the build
+    # folders the scripts themselves write, and treat anything new as a stray write.
+    $localRoot = Join-Path $repo 'nimbalyst-local'
+    function Get-LocalFiles {
+        if (-not (Test-Path -LiteralPath $localRoot)) { return @() }
+        Get-ChildItem -LiteralPath $localRoot -Recurse -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '[\\/]nimbalyst-local[\\/](work-orders|backlog|tmp|usage)[\\/]' } |
+            ForEach-Object { $_.FullName }
+    }
+    $localBefore = @(Get-LocalFiles)
     $started = Get-Date
     Write-Output "LOCAL-CODER: running $name on $Model$(if ($Variant) { " ($Variant)" })"
     $p = Start-Process -FilePath $opencode -NoNewWindow -PassThru -ArgumentList $runArgs `
@@ -160,6 +173,11 @@ try {
             }
         }
     }
+
+    $localStray = @(Get-LocalFiles | Where-Object { $localBefore -notcontains $_ } |
+        ForEach-Object { $_.Substring($repo.Length).TrimStart('\', '/').Replace('\', '/') })
+    foreach ($f in $localStray) { Remove-Item -LiteralPath (Join-Path $repo $f) -Force -ErrorAction SilentlyContinue }
+    if ($localStray.Count -gt 0) { $stray = @($stray) + $localStray }
 
     $report = 'none found: the coder did not finish with a REPORT block.'
     if ($logText) {

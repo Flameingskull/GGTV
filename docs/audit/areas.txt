@@ -5,3 +5,26 @@
 #
 # [area-name]
 # src/path/File.ext
+
+[platform]
+server/src/index.ts
+server/src/config.ts
+server/src/config.test.ts
+server/src/app.ts
+server/src/app.test.ts
+server/src/db/migrate.ts
+server/src/db/migrate.test.ts
+server/src/db/migrations.ts
+server/src/db/open.ts
+server/src/db/open.test.ts
+server/src/release/compose.ts
+server/src/release/compose.test.ts
+server/src/release/write-compose.ts
+
+[gui]
+web/src/main.tsx
+web/src/App.tsx
+web/src/App.test.tsx
+web/src/health.ts
+web/src/health.test.ts
+web/src/styles.css

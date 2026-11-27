@@ -1,0 +1,12 @@
+# Only what the image build needs goes to Docker (#11).
+**/node_modules
+**/dist
+.git
+.github
+.claude
+.nimbalyst
+nimbalyst-local
+docs
+**/*.md
+.env
+.env.*

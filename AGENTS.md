@@ -7,14 +7,19 @@ job: do exactly what it says, nothing more.
 ## How to work
 
 1. Read the whole work order first. Then read only the files and line ranges it names. Don't browse other folders.
-2. Change only the files listed under **Files you may change**. If the work can't be done without touching another
+2. Every path in an order is relative to the repository root, never to the folder the order itself is in. The
+   order is kept in `nimbalyst-local/`: never create or edit anything there.
+3. Change only the files listed under **Files you may change**. If the work can't be done without touching another
    file, stop and say so in your report. Edits outside the list are reverted automatically.
-3. Follow the steps in order. Use the names, signatures, ids and text the order gives, exactly as written.
-4. Copy the pattern the order points to: the same imports, structure, naming and comment style as the code around it.
-5. If the text the order says to find isn't there exactly, don't edit anything nearby instead: report Status
+4. Follow the steps in order. Use the names, signatures, ids and text the order gives, exactly as written.
+5. Copy the pattern the order points to: the same imports, structure, naming and comment style as the code around it.
+6. If the text the order says to find isn't there exactly, don't edit anything nearby instead: report Status
    `stopped` and say what you found.
-6. Before you finish, go through the order's **Done when** checklist and check each item against your changes.
-7. End with the report the order asks for (the format is at the end of every order).
+7. Before you finish, go through the order's **Done when** checklist and check each item against your changes.
+8. End with the report the order asks for (the format is at the end of every order).
+
+A file you wrote earlier in the same task is your own work, not something that was "already there": when you
+re-read a file you created or changed and it matches the order, report `done`, never `stopped`.
 
 ## What you can't do
 
@@ -38,13 +43,38 @@ job: do exactly what it says, nothing more.
 
 ## Project rules
 
-None yet: the stack isn't chosen. Its rules (theme and colours, text resources, units, test framework) are added here
-when it is.
+The stack (#11): TypeScript, strict, in npm workspaces. `server/` is Node 22 with Fastify and SQLite
+(better-sqlite3); `web/` is React 19 built by Vite. CI runs tsc, ESLint, Vitest and the Docker image build, so every
+type and import must be right as written.
+
+- **Server imports** (`server/src`): ES modules. A relative import names the compiled file and ends in `.js`, even
+  though the file is `.ts`: `import { openDatabase } from './db/open.js'`. Node built-ins use the `node:` prefix
+  (`node:fs`). An import used only as a type is `import type`.
+- **Web imports** (`web/src`): relative imports have no extension: `import { App } from './App'`.
+- **Types:** no `any`, no `@ts-ignore` or `@ts-expect-error`, no `!` non-null assertions. Narrow `unknown` with
+  checks. Exported functions have their parameter and return types written out.
+- **Database:** a schema change is a new entry at the end of `MIGRATIONS` in `server/src/db/migrations.ts`, with the
+  next version and SQL that keeps every existing row. Never edit, reorder or remove a shipped migration, and never
+  put `BEGIN` or `COMMIT` in a migration (the runner wraps each in a transaction).
+- **Never change:** port `8410`, the `/data` volume, the file name `ggtv.db`, the image name
+  `ghcr.io/flameingskull/ggtv`.
+- **GUI:** it reads and changes things only through GGTV's own HTTP API, by relative URL. No other network calls, no
+  channel selection, no playback controls. Colours only in `web/src/styles.css`. Text people read is in full
+  sentences, with no placeholders; dates are written the way people read them ("Mon 27 Oct").
+- **Dependencies:** exact versions in `package.json` (no `^` or `~`), and only the ones the order names. Never edit
+  `package-lock.json`: it is regenerated outside your run.
+- **Shell scripts:** `#!/usr/bin/env bash` with `set -euo pipefail` (`#!/bin/sh` with `set -eu` for scripts that run
+  inside the image), LF line endings, and every failure printed as an `error:` line.
 
 ## Tests
 
 Write the test the order describes, in the file it names, copying the test it points to as the pattern. A test drives
 the real function and asserts its outcome. It must not just restate the code.
+
+Tests use Vitest and sit beside the code as `<name>.test.ts` (`.test.tsx` for components). Import `describe`, `it`,
+`expect` and `vi` from `'vitest'` (there are no globals). Server tests use real temporary SQLite files
+(`mkdtempSync` under `os.tmpdir()`, removed in `afterEach`) and Fastify's `app.inject`; web tests use
+`@testing-library/react` with `afterEach(cleanup)`.
 
 ## Your report
 

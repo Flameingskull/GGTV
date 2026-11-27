@@ -188,7 +188,7 @@ try {
             $checklist = if ($report -match '(?s)Checklist:(.*?)(?:\r?\nProblems:|\z)') { $Matches[1] } else { '' }
             # A line refuses when its box is unticked or its answer is "no". The answer is what follows the line's last
             # colon, with any (...) aside removed first, so "has no X left: yes (no such functions found)" is a yes.
-            # A line with no colon refuses only when it starts or ends with "no".
+            # A line with no colon is a yes when it ends with "yes", and otherwise refuses when it starts or ends with "no".
             # A wrapped item's continuation lines join the item first, so a ticked box's second line ("...: no line
             # contains X") isn't judged on its own (found in an earlier project).
             $items = @()
@@ -201,6 +201,8 @@ try {
                 if ($line -match '^\s*-?\s*\[ \]') { $true }
                 elseif ($line -match '^\s*-?\s*\[[xX]\]') { $false }   # a ticked box is a yes, whatever its words say
                 elseif ($line -match ':\s*([^:]*)$') { $Matches[1].Trim() -match '(?i)^no\b' }
+                # The answer at the end decides first: "- No other file changed. yes" is a yes (found in 0.1.1).
+                elseif ($line -match '(?i)\byes[,.]?\s*$') { $false }
                 else { $line -match '(?i)(^\W*no\b|\bno[,.]?\s*$)' }
             })
             $why = switch ($code) {

@@ -1,0 +1,57 @@
+import type Database from 'better-sqlite3';
+
+export interface Migration {
+  version: number;
+  name: string;
+  sql: string;
+}
+
+// Forward-only migrations (#11): each runs once, in version order, inside its own transaction, so a failure leaves the
+// database exactly as it was. Returns the versions this call applied.
+export function runMigrations(db: Database.Database, migrations: readonly Migration[]): number[] {
+  for (let i = 1; i < migrations.length; i++) {
+    if (migrations[i].version <= migrations[i - 1].version) {
+      throw new Error(
+        `Migrations must be in increasing version order: ${migrations[i].version} follows ${migrations[i - 1].version}`,
+      );
+    }
+  }
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)',
+  );
+  const row = db.prepare('SELECT MAX(version) AS latest FROM schema_migrations').get() as { latest: number | null };
+  const latest = row.latest ?? 0;
+  const newest = migrations.length > 0 ? migrations[migrations.length - 1].version : 0;
+  if (latest > newest) {
+    throw new Error(
+      `The database is at schema version ${latest}, newer than this GGTV build supports (${newest}). ` +
+        'Install the newer GGTV release again; the data has not been changed.',
+    );
+  }
+  const record = db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)');
+  const applied: number[] = [];
+  // With foreign keys on, rebuilding a table (copy, drop, rename) deletes the rows that point at it, and SQLite ignores the
+  // setting inside a transaction. So it is off while migrations run, each one is checked before it commits, then restored.
+  const foreignKeys = db.pragma('foreign_keys', { simple: true }) === 1;
+  db.pragma('foreign_keys = OFF');
+  try {
+    for (const migration of migrations) {
+      if (migration.version <= latest) {
+        continue;
+      }
+      const apply = db.transaction(() => {
+        db.exec(migration.sql);
+        const broken = db.pragma('foreign_key_check') as unknown[];
+        if (broken.length > 0) {
+          throw new Error(`Migration ${migration.version} (${migration.name}) leaves rows that point at missing rows`);
+        }
+        record.run(migration.version, migration.name, new Date().toISOString());
+      });
+      apply();
+      applied.push(migration.version);
+    }
+  } finally {
+    db.pragma(`foreign_keys = ${foreignKeys ? 'ON' : 'OFF'}`);
+  }
+  return applied;
+}

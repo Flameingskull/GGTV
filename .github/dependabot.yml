@@ -4,7 +4,7 @@
 # protected setting in .claude/project.json. Its pull requests run pr.yml only (no secrets, no release), so nothing
 # publishes until the owner merges.
 #
-# When the stack is chosen, add its ecosystem here (npm, pip, gradle, ...), grouping packages that must move together.
+# The stack's ecosystems (npm and Docker, #11) follow the Actions entry; packages that must move together are grouped.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -16,3 +16,34 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # The stack's packages (#11), one pull request per group of packages that must move together.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    ignore:
+      # The stack is Node 22: its types stay on 22 until the owner moves the stack.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      typescript-and-lint:
+        patterns: ["typescript", "typescript-eslint", "@typescript-eslint/*", "eslint", "@eslint/*"]
+      vite-and-vitest:
+        patterns: ["vite", "vitest", "@vitest/*", "@vitejs/*", "jsdom"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom", "@testing-library/*"]
+      fastify:
+        patterns: ["fastify", "@fastify/*"]
+      sqlite:
+        patterns: ["better-sqlite3", "@types/better-sqlite3"]
+
+  # The image's base (node:22-bookworm-slim in the Dockerfile).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

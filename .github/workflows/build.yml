@@ -26,6 +26,8 @@ jobs:
     permissions:
       contents: write
       issues: read
+      # Push the release's image to GHCR with the workflow's own token (#12).
+      packages: write
     env:
       # The build number is run number + BUILD_OFFSET and must only ever increase (standing rule 1).
       BUILD_OFFSET: 0
@@ -36,6 +38,12 @@ jobs:
         with:
           # Full history and tags, so the release post can list every commit since the previous build.
           fetch-depth: 0
+
+      # The stack's toolchain (#11).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
       - name: Skip a commit that already has a release
         id: guard
@@ -65,6 +73,21 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
         run: bash .github/scripts/ci-build.sh release 2>&1 | tee -a build.log; exit "${PIPESTATUS[0]}"
 
+      # The image ci-build.sh built and smoke-tested goes to GHCR under this release's version (#12). Pull requests
+      # never get here: pr.yml has no registry login and no packages permission.
+      - name: Log in to GHCR
+        if: success() && steps.guard.outputs.skip != 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        id: push
+        if: success() && steps.guard.outputs.skip != 'true'
+        run: docker push "ghcr.io/flameingskull/ggtv:$VERSION"
+
       - name: Package release files
         if: success() && steps.guard.outputs.skip != 'true'
         run: |
@@ -72,6 +95,21 @@ jobs:
           git archive --format=zip --prefix="$PRODUCT-$VERSION/" -o "dist/$PRODUCT-$VERSION-source.zip" HEAD
           git archive --format=tar.gz --prefix="$PRODUCT-$VERSION/" -o "dist/$PRODUCT-$VERSION-source.tar.gz" HEAD
           (cd dist && sha256sum * > SHA256SUMS.txt)
+
+      # Every release must carry the files .claude/project.json's releaseAssets names (the compose file among them):
+      # a release missing one fails here, before anything is published or :latest moves (#12).
+      - name: Check release files
+        id: assets
+        if: success() && steps.guard.outputs.skip != 'true'
+        run: |
+          python3 -I - <<'PY' 2>&1 | tee -a build.log; exit "${PIPESTATUS[0]}"
+          import json, os, re, sys
+          names = os.listdir('dist')
+          missing = [p for p in json.load(open('.claude/project.json'))['releaseAssets'] if not any(re.search(p, n) for n in names)]
+          for p in missing:
+              print(f'error: release: no file in dist/ matches {p}')
+          sys.exit(1 if missing else 0)
+          PY
 
       - name: Keep release files as build artifact
         if: success() && steps.guard.outputs.skip != 'true'
@@ -132,12 +170,22 @@ jobs:
           body_path: release-post.md
           files: dist/*
 
+      # :latest moves only once the release it points to is published (#12).
+      - name: Tag image as latest
+        id: latest
+        if: success() && steps.guard.outputs.skip != 'true'
+        run: |
+          docker tag "ghcr.io/flameingskull/ggtv:$VERSION" ghcr.io/flameingskull/ggtv:latest
+          docker push ghcr.io/flameingskull/ggtv:latest
+
       # Writes the result and build log to the ci-logs branch so they can be read with plain git (watch-ci.ps1).
       - name: Record build result
         if: always() && steps.guard.outputs.skip != 'true'
         run: |
           RESULT="${{ steps.build.outcome }}"
           if [ "${{ steps.coverage.outcome }}" = "failure" ]; then RESULT=failure; fi
+          if [ "${{ steps.push.outcome }}" = "failure" ] || [ "${{ steps.latest.outcome }}" = "failure" ]; then RESULT=failure; fi
+          if [ "${{ steps.assets.outcome }}" = "failure" ]; then RESULT=failure; fi
           SHA="${{ github.sha }}"
           mkdir -p /tmp/ci && cd /tmp/ci
           git init -q
@@ -145,7 +193,7 @@ jobs:
           git config user.email "ggtv-ci@users.noreply.github.com"
           echo "run=${{ github.run_number }} build=${BUILD:-?} sha=$SHA result=$RESULT" > status.txt
           if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
-            grep -E "error:|FAILURE|FAILED|Exception|Traceback|AssertionError|Caused by|audit coverage: .*problem" "$GITHUB_WORKSPACE/build.log" | head -300 > errors.txt || true
+            grep -E "error:|error TS[0-9]+| FAIL |^ +[0-9]+:[0-9]+ +error |ERROR:|FAILURE|FAILED|Exception|Traceback|AssertionError|Caused by|audit coverage: .*problem" "$GITHUB_WORKSPACE/build.log" | head -300 > errors.txt || true
             tail -400 "$GITHUB_WORKSPACE/build.log" > build-tail.log
           fi
           git add -A && git commit -qm "CI run ${{ github.run_number }}: $RESULT"

@@ -14,27 +14,25 @@ started-but-unfinished content into user-defined channels in Jellyfin's Live TV 
 playlist per channel for clients without Live TV. Jellyfin delivers all media. Sources:
 `docs/reference/2026-11-26-design.md` and its acceptance criteria, `docs/reference/2026-11-26-requirements.md`.
 
-**Stack (owner, 2026-11-26): TypeScript end to end.** Node 22, Fastify and SQLite (better-sqlite3) for the service;
-React and Vite for the GUI, served by the same container. Planned layout: `server/src` and `web/src`, with tests beside
-each. CI is the compiler: tsc, ESLint, Vitest and the Docker image build, run by `.github/scripts/ci-build.sh`.
-**A release ships** the image on GHCR (`ghcr.io/flameingskull/ggtv:<version>` and `:latest`) and a
-`docker-compose.yml`, plus the source and checksums. There's no app code yet: the skeleton issue in build 1 of the
-roadmap sets the stack up and carries out the checklist below.
+**Stack (owner, 2026-11-26; set up by #11 in 0.1.1): TypeScript end to end**, in npm workspaces. `server/` is
+Node 22, Fastify and SQLite (better-sqlite3) with a forward-only migration runner (`server/src/db/`); `web/` is React
+and Vite, built into `web/dist` and served by the same Fastify process on port 8410. Tests sit beside the code
+(`*.test.ts`, `*.test.tsx`). CI is the compiler: `.github/scripts/ci-build.sh` runs `npm ci`, tsc, ESLint, Vitest,
+the builds, the Docker image build and a smoke test of the image (`.github/scripts/smoke-image.sh`). **A release
+ships** the image on GHCR (`ghcr.io/flameingskull/ggtv:<version>` and `:latest`, pushed by `build.yml`) and a
+`docker-compose.yml` pinned to that version, plus the source and checksums. The GHCR package is private while the
+repository is, so pulling needs `docker login ghcr.io`. Lockfiles are made with npm 10 (`npx -y npm@10 install`):
+this PC's newer npm skips install scripts, so better-sqlite3 wouldn't build.
 
 **Identifiers existing installs depend on (standing rule 1, never change):** port 8410; the `/data` volume and the
-SQLite file name inside it; the image name; the URL paths of the channel list, guide and channel streams that Jellyfin
-has registered; the webhook path `/hooks/jellyfin`; each channel's `tvg-id`; mirror playlist ids; the file holding the
-at-rest encryption key. The build that creates each one adds it to `protected` in `.claude/project.json`.
+SQLite file `/data/ggtv.db`; the image name `ghcr.io/flameingskull/ggtv`; every shipped migration in
+`server/src/db/migrations.ts`. Still to come, each added to `protected` in `.claude/project.json` by the build that
+creates it: the URL paths of the channel list, guide and channel streams that Jellyfin has registered; the webhook
+path `/hooks/jellyfin`; each channel's `tvg-id`; mirror playlist ids; the file holding the at-rest encryption key.
 
-When the stack is set up (build 1), in the same commit:
-- fill in this section: the stack, where the source lives, how it's built and tested, what a release ships, and the
-  identifiers existing users depend on (they become standing rule 1's "never change" list);
-- set `sourceRoots`, `sourceExtensions`, `userFacingRoots`, `protected`, `forbidden` and `releaseAssets` in
-  `.claude/project.json`;
-- replace the stub in `.github/scripts/ci-build.sh` with the real build and tests, and add the stack's ecosystem to
-  `.github/dependabot.yml`;
-- add the coder's stack rules to `AGENTS.md` ("Project rules") and its build tools to `opencode.json`'s denials;
-- start `docs/CODEMAP.md`, `docs/codemap/` and `docs/audit/areas.txt` from the first source files.
+**Dev/test Jellyfin server (owner, 2026-11-26):** a dedicated server and API key for development and testing. Its URL
+and key are kept only in `nimbalyst-local/jellyfin-dev.env` (ignored by git): never commit them, or put them in an
+order, issue, ledger, release note or log. It ran Jellyfin 12.4.0 on 2026-11-26.
 
 ## Standing rules from the owner
 
@@ -64,7 +62,7 @@ When the stack is set up (build 1), in the same commit:
    toolchain pieces that must move together go as one grouped PR. Never let an update touch a protected identifier,
    the signing setup, a release secret or `BUILD_OFFSET`.
 7. **Refresh the README every 5 releases.** Rewrite `README.md` so it matches the product as released, its purpose
-   and direction, and every other section. Last refresh: **none yet**. Next due: **the first release**. Every build
+   and direction, and every other section. Last refresh: **0.1.1**. Next due: **0.1.6**. Every build
    checks this in its release-notes step. These two versions are recorded only here.
 8. **Reviews and audits must be reliable.** Whether something works is checked by following it to its result, not by
    reading its text or layout, and only a test that drives it counts as proof.
@@ -94,8 +92,8 @@ When the stack is set up (build 1), in the same commit:
      error or wrong code quoted, one decided fix, the test that proves it, what was already tried, and checkable
      criteria. A manager can write its work orders from the issue alone. An issue that can't be filled in that way
      isn't filed until it can (`needs-info` only for a genuine owner decision, with the options).
-   - A full `/function-audit` runs every 10 releases. Last full: **none yet**. Next due: **10 releases after the first
-     release with app code**.
+   - A full `/function-audit` runs every 10 releases. Last full: **none yet**. Next due: **0.1.11** (10 releases after
+     0.1.1, the first release with app code).
    - A build's item is done only when a person can reach it from an obvious control and a test drives it and asserts
      the outcome, across the data it could meet (none, years of it, several at once, each state, late or refused).
    - A defect fixed in one place is swept for everywhere: same pattern, same concept, every screen, listed in the commit.

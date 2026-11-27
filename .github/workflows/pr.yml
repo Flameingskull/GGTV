@@ -14,6 +14,11 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # The stack's toolchain (#11). Pull requests build the image but never push it (#12).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
       # Every source file belongs to an audit area, so the audits can't quietly skip code, and every finding in a
       # ledger names its issue.
       - name: Check audit coverage

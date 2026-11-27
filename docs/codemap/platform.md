@@ -1,0 +1,50 @@
+# Platform: the server, the database, the image and CI
+
+Added in 0.1.1 (#11, #12). One line per file: what it holds.
+
+**Identifiers never to change (standing rule 1):** port 8410, the `/data` volume, `/data/ggtv.db`, the image
+`ghcr.io/flameingskull/ggtv`, and every shipped migration in `server/src/db/migrations.ts`.
+
+## Server (`server/`)
+
+| File | Holds |
+| --- | --- |
+| `server/package.json` | The `@ggtv/server` workspace: Fastify, `@fastify/static`, better-sqlite3; scripts `build`, `typecheck`, `test`, `start` |
+| `server/tsconfig.json`, `server/tsconfig.build.json` | Strict NodeNext settings for type-checking (with tests) and for the build into `server/dist` (without) |
+| `server/vitest.config.ts` | Vitest in the node environment |
+| `server/src/index.ts` | Start-up: config, database, app, listen on 8410; SIGTERM closes the server, then the database |
+| `server/src/config.ts` | `PORT`, `DEFAULT_DB_PATH`, `HOST` and `loadConfig(env)`: `GGTV_DB_PATH` (tests only), `GGTV_VERSION`, the `web/dist` folder |
+| `server/src/app.ts` | `buildApp`: `GET /healthz` (`{status, version, database}`, 503 when SQLite fails) and the built GUI as static files |
+| `server/src/db/migrate.ts` | `runMigrations(db, migrations)`: forward-only, one transaction each, recorded in `schema_migrations`; refuses a database newer than the code |
+| `server/src/db/migrations.ts` | `MIGRATIONS`: the ordered list. 1 `app_info` |
+| `server/src/db/open.ts` | `openDatabase(path, version)`: creates the folder, WAL mode, runs the migrations, records `created_with_version` |
+| `server/src/release/compose.ts` | `IMAGE` and `composeFile(version)`: the release's `docker-compose.yml` (#12) |
+| `server/src/release/write-compose.ts` | CLI used by `ci-build.sh release` to write `dist/docker-compose.yml` |
+| `*.test.ts` beside each | Vitest tests: temp SQLite files, `app.inject` |
+
+## Root build files
+
+| File | Holds |
+| --- | --- |
+| `package.json` | npm workspaces `server`, `web`; root scripts `build`, `typecheck`, `lint`, `test`; exact versions |
+| `package-lock.json` | Generated with npm 10 by the main session, never by the coder |
+| `tsconfig.base.json` | Shared strict compiler options |
+| `eslint.config.js` | ESLint 9 flat config with typescript-eslint |
+| `.gitattributes` | LF line endings for scripts and sources |
+
+## Image (`Dockerfile`, `.dockerignore`, `docker-entrypoint.sh`)
+
+- `Dockerfile`: two stages on `node:22-bookworm-slim`: build (npm ci, build both workspaces), then runtime with
+  production dependencies, `VOLUME /data`, `EXPOSE 8410`, a `HEALTHCHECK` on `/healthz`.
+- `docker-entrypoint.sh`: started as root, hands `/data` to the `node` user (uid 1000), then drops root with
+  `setpriv`; GGTV itself never runs as root.
+- `.dockerignore`: keeps `node_modules`, `dist`, git and local files out of the build context.
+
+## CI (`.github/`)
+
+- `.github/scripts/ci-build.sh`: `check` = npm ci, typecheck, lint, test, build, docker build, smoke test; `release`
+  adds the compose file and `docker compose config`. Every failure is an `error:` line.
+- `.github/scripts/smoke-image.sh`: runs the image with a temp folder at `/data` and checks `/healthz`, the GUI, the
+  database file and that it doesn't run as root.
+- `.github/workflows/pr.yml`: Node 22 set-up for the check build. `build.yml`: the release, and the GHCR push (#12).
+- `.github/dependabot.yml`: npm and docker ecosystems, grouped toolchain updates.
