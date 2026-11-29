@@ -118,9 +118,16 @@ Each agent launch does **one job** from the brief below and ends. Never continue
 the next job: an idle sub-agent's cache lasts about five minutes, so waking it re-pays its whole context, and a fresh
 agent starts far smaller. The next job gets what it needs from the build folder instead.
 
+**One Claude agent at a time (owner, 2026-11-29).** Several agents running at once used the usage window up before any
+of them finished, so builds stalled at the same step limit after limit. Run Claude jobs **one after another**: the next
+starts only when the last has returned and its file is written. This holds for Triage, Design, Review, Gate, Fix and
+Clerk jobs alike, in every build type. The coder worker isn't a Claude agent, so it keeps running orders meanwhile:
+queue each item's orders as soon as its Design job returns, and design the next item while the coder works. Every job
+writes its file as it goes, so a limit loses at most the one job running.
+
 | Job | Agent | Reads | Writes |
 | --- | --- | --- | --- |
-| Triage | `bug-manager`, `feature-manager`, in parallel, `model: "sonnet"` | `backlog.md`, the roadmap's open stages | `triage-<list>.md` |
+| Triage | `bug-manager`, then `feature-manager`, `model: "sonnet"` | `backlog.md`, the roadmap's open stages | `triage-<list>.md` |
 | Design | the owning manager, one per item (items that share a file go in one job) | the issue as it is now, its part of the code map, its notes, `coder-orders.md` | the orders and `<issue>.design.md` |
 | Review | the owning manager, fresh | `<issue>.design.md`, the orders, `<issue>.run.md`, each order's patch | `<issue>.review.md` |
 | Gate | `function-auditor`, `code-auditor`, fresh for every gate | `gate/pack.md` and the files beside it, nothing else | ledger rows, `gate/findings-*.md` |
@@ -266,9 +273,10 @@ until the Clerk finishes), add "set to `in-progress`" lines for the chosen items
 
 ### 4. Implement: design, the order queue, review
 
-Per item, bug fixes first, then features. **Design ahead:** launch every chosen item's Design job as soon as the
-choice is made, in parallel, except where an item builds on another's code (then it waits only for that design
-file, not for the code). The coder runs one order at a time, whatever the item. Group the items into **units**
+Per item, bug fixes first, then features. **Design ahead, one at a time:** launch the first chosen item's Design job as
+soon as the choice is made, queue its orders the moment it returns, then launch the next item's Design job while the
+coder runs them ("One Claude agent at a time"). An item that builds on another's code waits only for that design
+file, not for the code. The coder runs one order at a time, whatever the item. Group the items into **units**
 ("Rules": items that share a file are one unit) and write the units into `state.md`.
 
 1. **Design job.** It writes the orders and `<issue>.design.md`.

@@ -36,7 +36,8 @@ during an audit, not even a one-line fix. Don't run a tool in a mode that applie
 ## Steps
 
 1. **Coverage.** Run the coverage script without flags. Add any new source file to `docs/audit/areas.txt`.
-2. **Audit.** Launch one `code-auditor` per chosen area, in parallel, with its area name and file list. Give it the full
+2. **Audit.** Launch one `code-auditor` per chosen area, **one at a time** (owner, 2026-11-29: the next starts only when the
+   last has returned and written its ledger), with its area name and file list. Give it the full
    model it needs, and don't give it the backlog. `CLAUDE.md` is already in every agent's context: the brief
    never asks for it to be read. Each writes `docs/audit/code/<area>.md` and returns its findings.
 3. **Check the auditors.** Have a fresh agent, also changing no code, re-check a sample of `Read OK` rows in the riskiest

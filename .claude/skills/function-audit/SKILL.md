@@ -38,7 +38,8 @@ during an audit, not even a one-line fix. Fixes are built later, from the issues
 ## Steps
 
 1. **Coverage.** Run the coverage script without flags. Add any new source file to `docs/audit/areas.txt` first.
-2. **Audit.** Launch one `function-auditor` per chosen area, in parallel, with its area name and file list. Give it the
+2. **Audit.** Launch one `function-auditor` per chosen area, **one at a time** (owner, 2026-11-29: the next starts only when the
+   last has returned and written its ledger), with its area name and file list. Give it the
    full model it needs, and don't give it the backlog. `CLAUDE.md` is already in every agent's context: the brief
    never asks for it to be read. Each writes `docs/audit/<area>.md` and returns its findings.
 3. **Check the auditors.** Have a fresh agent, also changing no code, re-check a sample of `Read OK` rows in the riskiest

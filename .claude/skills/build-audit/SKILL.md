@@ -64,8 +64,10 @@ exception to spawning no backlog agents. They are read-only.
 ## 2. Brief: the pack, and only the pack
 
 **Fresh auditors for every gate** (each `/safe-build` stage included): a new agent is cheaper than waking one whose
-cache has expired, and it hasn't seen the earlier stages' claims. Launch them in parallel, in the background, each with
-a description starting "Gate".
+cache has expired, and it hasn't seen the earlier stages' claims. **Launch them one at a time** (owner, 2026-11-29;
+`build-core`, "One Claude agent at a time"): the next auditor starts only when the last has returned, each with a
+description starting "Gate" and told to write its findings file and ledger rows as it goes, so a usage limit loses at
+most the one auditor running. Function auditors first, then code auditors.
 
 ```text
 Job: Gate (<function | code>[, areas: <names>]). Version <version>.

@@ -195,6 +195,9 @@ updates the code map in the same commit.
 **One job per launch:** in a build an agent does one job (triage, design, review, gate, fix) from a fixed brief and
 ends. What the next job needs is written to the build folder, never carried in an agent that is woken again later
 (`.claude/skills/build-core/SKILL.md`, "Jobs"). A small-model Clerk job does the tracker work.
+**One Claude agent at a time (owner, 2026-11-29):** builds and audits run their Claude jobs one after another, never
+several at once, so a usage limit can't cut them all off mid-step; the coder worker keeps coding meanwhile
+(`build-core`, "One Claude agent at a time"). Same rule in GGTV and FitLens.
 The owner files issues from GitHub (issue forms in `.github/ISSUE_TEMPLATE/`) or asks in chat.
 
 ## Nimbalyst tracker (local mirror of the backlog)
