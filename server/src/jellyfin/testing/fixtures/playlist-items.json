@@ -1,0 +1,32 @@
+{
+  "Items": [
+    {
+      "Name": "The Second Morning",
+      "Id": "e0000000000000000000000000000102",
+      "PlaylistItemId": "91000000000000000000000000000001",
+      "RunTimeTicks": 25500000000,
+      "IndexNumber": 2,
+      "ParentIndexNumber": 1,
+      "Type": "Episode",
+      "UserData": {
+        "PlaybackPositionTicks": 10506000000,
+        "PlayCount": 0,
+        "IsFavorite": false,
+        "Played": false
+      },
+      "SeriesName": "Example Show",
+      "SeriesId": "a0000000000000000000000000000001",
+      "MediaType": "Video"
+    },
+    {
+      "Name": "Example Film",
+      "Id": "e0000000000000000000000000000901",
+      "PlaylistItemId": "91000000000000000000000000000002",
+      "Type": "Movie",
+      "UserData": { "PlaybackPositionTicks": 0, "PlayCount": 0, "IsFavorite": false, "Played": false },
+      "MediaType": "Video"
+    }
+  ],
+  "TotalRecordCount": 2,
+  "StartIndex": 0
+}

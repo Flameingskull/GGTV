@@ -12,11 +12,14 @@
   prints the job's id. Paths are best given repo-relative. Then:
     -Wait          wait for this job (up to -WaitMinutes), then print run-orders.ps1's summary and exit with its code;
     -WaitFor <id>  wait for a job queued earlier (after a session ended, or a wait ran out);
+    -After <id>    run this job only once job <id> has finished clean (exit 0). Work queued ahead builds on the
+                   work before it: give -After whenever it does. If <id> stopped, this job is held (it stays queued
+                   and never runs on top of the stopped work), while jobs that don't depend on it carry on.
     -Status        show the worker, the jobs queued and running, and the last jobs done.
 
   Exit codes: run-orders.ps1's own (0 clean, 1 an item stopped, 3 no model, 4 nothing to run); 5 the job was
   interrupted (check the last order's patch before queueing again); 6 still running when the wait ran out (wait again
-  with -WaitFor); 7 the worker couldn't be started.
+  with -WaitFor); 7 the worker couldn't be started; 9 the job is held (its -After job stopped).
 
 .EXAMPLE
   pwsh -NoProfile -File .claude/scripts/queue-orders.ps1 -Dir nimbalyst-local/work-orders/<version> -Item 13 -Wait
@@ -34,6 +37,7 @@ param(
     [string] $Variant,
     [int] $TimeoutMinutes = 0,
     [string] $Name,
+    [string] $After,
     [switch] $Wait,
     [string] $WaitFor,
     [switch] $Status,
@@ -88,6 +92,16 @@ function Wait-QueuedJob([string] $id) {
         if (-not (Get-WorkerPid) -and (Test-Path -LiteralPath (Join-Path $queueDir "$id.queue.json"))) {
             if (-not (Start-Worker)) { Write-Output 'QUEUE-ORDERS: the worker could not be started.'; exit 7 }
         }
+        # Held: it waits for a job that stopped, so it won't run until it is queued again.
+        $queuedPath = Join-Path $queueDir "$id.queue.json"
+        if (Test-Path -LiteralPath $queuedPath) {
+            $job = Get-Content -LiteralPath $queuedPath -Raw | ConvertFrom-Json
+            $prereq = if ($job.after) { Join-Path $queueDir "$($job.after).done.json" } else { $null }
+            if ($prereq -and (Test-Path -LiteralPath $prereq) -and [int]((Get-Content -LiteralPath $prereq -Raw | ConvertFrom-Json).exit) -ne 0) {
+                Write-Output "QUEUE-ORDERS: $id is held: it runs after $($job.after), which stopped. Fix that, then queue this work again."
+                exit 9
+            }
+        }
         if ((Get-Date) -gt $deadline) {
             Write-Output "QUEUE-ORDERS: $id still running after $WaitMinutes min. The worker carries on; wait again with -WaitFor $id."
             exit 6
@@ -130,7 +144,7 @@ if (-not $Name) {
 $Name = $Name -replace '[^A-Za-z0-9._-]', '-'
 $id = "$(Get-Date -Format 'yyyyMMdd-HHmmss')-$Name"
 while (@(Get-ChildItem -LiteralPath $queueDir -Filter "$id.*").Count -gt 0) { Start-Sleep -Seconds 1; $id = "$(Get-Date -Format 'yyyyMMdd-HHmmss')-$Name" }
-[ordered]@{ args = $jobArgs; queued = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') } | ConvertTo-Json -Depth 3 |
+[ordered]@{ args = $jobArgs; after = $After; queued = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') } | ConvertTo-Json -Depth 3 |
     Set-Content -LiteralPath (Join-Path $queueDir "$id.queue.json")
 $ahead = @(Get-ChildItem -LiteralPath $queueDir -Filter '*.queue.json').Count - 1 + @(Get-ChildItem -LiteralPath $queueDir -Filter '*.running.json').Count
 if (-not (Start-Worker)) { Write-Output "QUEUE-ORDERS: queued $id, but the worker could not be started."; exit 7 }

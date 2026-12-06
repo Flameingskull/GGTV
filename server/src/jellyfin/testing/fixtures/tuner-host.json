@@ -1,0 +1,9 @@
+{
+  "Id": "71000000000000000000000000000001",
+  "Url": "http://ggtv.test:8410/example/channels.m3u",
+  "Type": "m3u",
+  "FriendlyName": "GGTV",
+  "ImportFavoritesOnly": false,
+  "AllowHWTranscoding": false,
+  "TunerCount": 0
+}

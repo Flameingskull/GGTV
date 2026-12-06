@@ -58,10 +58,21 @@ if (-not $opencode) { Stop-Order 3 'OpenCode is not installed (npm i -g opencode
 $env:OPENCODE_DISABLE_CLAUDE_CODE = '1'   # AGENTS.md, not CLAUDE.md: the coder's context may be small
 $env:OPENCODE_DISABLE_AUTOUPDATE = '1'
 $env:NO_COLOR = '1'
-$listed = @(& $opencode models 2>$null | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '^\S+/\S+$' })
-if (-not $Model) {
-    try { $Model = ((& $opencode debug config 2>$null | Out-String) | ConvertFrom-Json).model } catch { }
+# Retried: called seconds after the previous order's OpenCode exited, either call has come back empty
+# (0.1.2, 2026-12-02: two runs stopped with exit 3 while the model was loaded and answering).
+$listed = @()
+$configModel = $null
+for ($try = 1; $try -le 4; $try++) {
+    if ($listed.Count -eq 0) {
+        $listed = @(& $opencode models 2>$null | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '^\S+/\S+$' })
+    }
+    if (-not $Model -and -not $configModel) {
+        try { $configModel = ((& $opencode debug config 2>$null | Out-String) | ConvertFrom-Json).model } catch { }
+    }
+    if ($listed.Count -gt 0 -and ($Model -or $configModel)) { break }
+    Start-Sleep -Seconds 5
 }
+if (-not $Model) { $Model = $configModel }
 if (-not $Model) {
     Stop-Order 3 ("no coding model chosen. Set `"model`" in OpenCode's settings, or pass -Model / CODER_MODEL. " +
         "OpenCode lists: $(if ($listed) { $listed -join ', ' } else { 'nothing' })")
@@ -133,12 +144,16 @@ try {
     function Get-LocalFiles {
         if (-not (Test-Path -LiteralPath $localRoot)) { return @() }
         Get-ChildItem -LiteralPath $localRoot -Recurse -File -Force -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '[\\/]nimbalyst-local[\\/](work-orders|backlog|tmp|usage)[\\/]' } |
+            Where-Object { $_.FullName -notmatch '[\\/]nimbalyst-local[\\/](work-orders|backlog|tmp|usage|coder-queue|gate-tree|held)[\\/]' } |
             ForEach-Object { $_.FullName }
     }
     $localBefore = @(Get-LocalFiles)
     $started = Get-Date
     Write-Output "LOCAL-CODER: running $name on $Model$(if ($Variant) { " ($Variant)" })"
+    # OpenCode (a Bun binary) has crashed at start-up before doing anything (0.1.2, 2026-12-02: "panic ...
+    # Segmentation fault", "Bun has crashed", empty output, 13-66). Such a run gets one more start; any run that
+    # wrote output or changed a file is never repeated.
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
     $p = Start-Process -FilePath $opencode -NoNewWindow -PassThru -ArgumentList $runArgs `
         -RedirectStandardOutput $log -RedirectStandardError "$log.err"
     $null = $p.Handle   # keeps ExitCode readable after the process ends
@@ -164,6 +179,20 @@ try {
     if ($modelError) { $status = "stopped: the model can't be reached ($modelError)" }
     elseif ($status -eq 'finished' -and $p.ExitCode -ne 0) { $status = "failed (exit $($p.ExitCode))" }
     $errText = Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue
+    $outText = Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue
+    $crashedAtStart = $attempt -eq 1 -and -not $modelError -and $p.ExitCode -ne 0 -and
+        "$errText" -match 'Bun has crashed|panic\(' -and -not "$outText".Trim() -and
+        @(Get-LocalFiles).Count -eq $localBefore.Count -and
+        -not @(Get-DirtyFiles | Where-Object { -not $before.ContainsKey($_) }).Count -and
+        -not @($before.Keys | Where-Object {
+            $h = if (Test-Path -LiteralPath $_ -PathType Leaf) { (Get-FileHash -LiteralPath $_).Hash } else { 'missing' }
+            $h -ne $before[$_] }).Count
+    if (-not $crashedAtStart) { break }
+    Write-Output "LOCAL-CODER: OpenCode crashed at start-up before doing anything; starting it once more"
+    Remove-Item -LiteralPath "$log.err" -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 5
+    $ocLogStart = if (Test-Path -LiteralPath $ocLog) { (Get-Item -LiteralPath $ocLog).Length } else { 0 }
+    }
     if ($errText) { Add-Content -LiteralPath $log "`n--- stderr ---`n$errText" }
     Remove-Item -LiteralPath "$log.err" -ErrorAction SilentlyContinue
     $logText = Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue

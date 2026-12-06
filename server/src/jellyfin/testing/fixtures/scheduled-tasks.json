@@ -1,0 +1,43 @@
+[
+  {
+    "Name": "Refresh Library",
+    "State": "Running",
+    "CurrentProgressPercentage": 42.5,
+    "Id": "60000000000000000000000000000001",
+    "LastExecutionResult": {
+      "StartTimeUtc": "2026-11-27T03:00:00.0000000Z",
+      "EndTimeUtc": "2026-11-27T03:04:10.0000000Z",
+      "Status": "Completed",
+      "Name": "Refresh Library",
+      "Key": "RefreshLibrary",
+      "Id": "60000000000000000000000000000001"
+    },
+    "Category": "Library",
+    "IsHidden": false,
+    "Key": "RefreshLibrary"
+  },
+  {
+    "Name": "Refresh Guide",
+    "State": "Idle",
+    "Id": "60000000000000000000000000000002",
+    "LastExecutionResult": {
+      "StartTimeUtc": "2026-11-27T04:00:00.0000000Z",
+      "EndTimeUtc": "2026-11-27T04:00:03.0000000Z",
+      "Status": "Failed",
+      "Name": "Refresh Guide",
+      "Key": "RefreshGuide",
+      "Id": "60000000000000000000000000000002"
+    },
+    "Category": "Live TV",
+    "IsHidden": false,
+    "Key": "RefreshGuide"
+  },
+  {
+    "Name": "Clean Log Directory",
+    "State": "Idle",
+    "Id": "60000000000000000000000000000003",
+    "Category": "Maintenance",
+    "IsHidden": false,
+    "Key": "CleanLogFiles"
+  }
+]

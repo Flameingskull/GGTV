@@ -75,6 +75,26 @@ function Write-Done([string] $id, [int] $code, [string] $started, [string] $note
     } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $queueDir "$id.done.json")
 }
 
+# The oldest queued job that may run now. A job queued with -After <id> runs only once that job has finished with
+# exit 0: work queued ahead builds on the work before it, so it must never run on top of an item that stopped. If
+# that job stopped, the dependent job stays queued (held) and later jobs that don't depend on it run instead.
+$script:heldLogged = @{}
+function Get-NextJob {
+    foreach ($file in @(Get-ChildItem -LiteralPath $queueDir -Filter '*.queue.json' | Sort-Object Name)) {
+        try { $job = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json } catch { return $file }
+        if (-not $job.after) { return $file }
+        $donePath = Join-Path $queueDir "$($job.after).done.json"
+        if (-not (Test-Path -LiteralPath $donePath)) { continue }   # its prerequisite hasn't finished yet
+        $done = Get-Content -LiteralPath $donePath -Raw | ConvertFrom-Json
+        if ([int]$done.exit -eq 0) { return $file }
+        if (-not $script:heldLogged.ContainsKey($file.Name)) {
+            Write-Log "$($file.Name -replace '\.queue\.json$', '') held: $($job.after) finished with exit $($done.exit)"
+            $script:heldLogged[$file.Name] = $true
+        }
+    }
+    $null
+}
+
 # A job a dead worker left half done.
 foreach ($stale in @(Get-ChildItem -LiteralPath $queueDir -Filter '*.running.json')) {
     $id = $stale.Name -replace '\.running\.json$', ''
@@ -87,7 +107,7 @@ $idleSince = Get-Date
 try {
     while ($true) {
         if ("$(Get-Content -LiteralPath $pidFile -Raw -ErrorAction SilentlyContinue)".Trim() -ne "$PID") { Write-Log 'another worker took over; stopping'; break }
-        $next = Get-ChildItem -LiteralPath $queueDir -Filter '*.queue.json' | Sort-Object Name | Select-Object -First 1
+        $next = Get-NextJob
         if (-not $next) {
             if (((Get-Date) - $idleSince).TotalMinutes -ge $IdleMinutes) { Write-Log "nothing queued for $IdleMinutes min; stopping"; break }
             Start-Sleep -Seconds 10

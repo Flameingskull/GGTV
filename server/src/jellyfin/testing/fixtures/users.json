@@ -1,0 +1,16 @@
+[
+  {
+    "Name": "admin-one",
+    "ServerId": "f0000000000000000000000000000001",
+    "Id": "b0000000000000000000000000000001",
+    "HasPassword": true,
+    "Policy": { "IsAdministrator": true, "IsDisabled": false }
+  },
+  {
+    "Name": "viewer-one",
+    "ServerId": "f0000000000000000000000000000001",
+    "Id": "b0000000000000000000000000000002",
+    "HasPassword": true,
+    "Policy": { "IsAdministrator": false, "IsDisabled": false }
+  }
+]

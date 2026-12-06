@@ -34,6 +34,11 @@ at triage, at the choice of items, in every brief and in the review.
    a sensible default that matches the safest or most common use. Never decide for every user what only some would
    want; the default is a starting point, not a lock. Skip choices nobody would change. When an issue's fix picks one
    behaviour where others are reasonable, build the choice instead, and say so in its brief.
+4. **Issues describe problems; the owner sets the rules (owner, 2026-11-30; same rule in GGTV and FitLens).** An
+   issue the owner didn't write (from a gate, an audit or an agent) never decides how a function behaves for people.
+   Every function must be absolutely reliable for the person using it: a fix never moves, drops or changes what someone
+   already set up (reminders, schedules, records) unless they choose it. If an issue's decision would, don't build or
+   pass it on: rewrite the issue to state the unreliability and the user-first requirements, then design against those.
 
 ## Rules that hold in every build
 
@@ -66,6 +71,12 @@ at triage, at the choice of items, in every brief and in the review.
   (`git commit -- <files>`), so it's exact only if no other uncommitted item touches them. So items, or stages, that
   change a common file form one **unit**: one commit, one gate. A unit is committed once all its orders and
   corrections have run and been reviewed, even while the worker runs another unit's orders.
+- **Audit after the coding, never in its way (owner, 2026-11-30; same rule in GGTV and FitLens).** The gate runs
+  once the coder worker has finished the build's **primary list**: every chosen item's orders and their review
+  corrections. Its fix orders are queued only after that, behind the primary list, never ahead of it. A gate never
+  holds up designing, queueing, running or reviewing new code: units are committed and pushed to the check branch as
+  they're reviewed, and the build moves on. Then one gate (one audit, one fix round) covers everything the build
+  coded.
 - **Keep chat brief**: a line at each milestone, questions that need the owner, and the report.
 
 ## The build folder and its state
@@ -81,7 +92,7 @@ so nothing is lost to a usage limit, a crash or a re-read, and no job depends on
 | `<issue>.design.md`, `<issue>-<n>.md` | Design job | The design and its orders |
 | `<issue>.run.md`, `<order>.patch`, `<order>.result.md`, `<order>.log` | `run-orders.ps1`, run by the coder worker | What each order did |
 | `<issue>.review.md`, `<issue>-<n>-fix1.md`, `<issue>-<n>.issue.md` | Review job | Verdicts, corrections, failure-issue drafts |
-| `gate/` (or `gate-<stage>/`) | `gate-pack.ps1`, Gate and Fix jobs | The pack, patches, findings, fix orders |
+| `gate/` | `gate-pack.ps1`, Gate and Fix jobs | The pack, patches, findings, fix orders |
 | `clerk-closeout.md` | main session | The tracker changes to make after the release |
 
 **`state.md`** is rewritten at every checkpoint the command names. A build that stops for any reason carries on from it.
@@ -297,8 +308,9 @@ file, not for the code. The coder runs one order at a time, whatever the item. G
    (`-Orders "<fix>,<next>,..."`), then one **Review job** (corrections). That is the limit: whatever is still wrong is
    filed from the review's draft, and the item is held back only if its main function is broken or users' data
    is at risk (`build-audit`, step 5).
-5. Update the item's row in `state.md`. When every item in a unit is reviewed, the unit goes to its gate and commit
-   (`/safe-build` commits per unit; the others at step 7), while the worker carries on with the next unit.
+5. Update the item's row in `state.md`. When every item in a unit is reviewed, the unit is committed (`/safe-build`
+   commits per unit; the others at step 7), while the worker carries on with the next unit. The gate waits for the
+   whole primary list ("Rules": audit after the coding).
 
 Nobody but the coder edits code, and nobody pushes or closes issues before step 9.
 
@@ -319,8 +331,11 @@ Nobody but the coder edits code, and nobody pushes or closes issues before step 
 
 ### 6. The audit gate
 
-Invoke the `build-audit` skill with the build type and base ref: one audit by fresh auditors from the pack, one fix
-round, reviewed by its owner, never re-audited. If the worker is still running other orders, commit the unit first and gate the commit (`-Head`), so the auditors read a snapshot. `python .github/scripts/audit_coverage.py --findings` must pass. If
+Only once the coder worker has finished the primary list (`queue-orders.ps1 -Status`: every chosen item's orders and
+corrections done; "Rules": audit after the coding), invoke the `build-audit` skill with the build type and base
+ref: one audit by fresh auditors from the pack, covering everything the build coded, one fix round queued behind
+the primary list, reviewed by its owner, never re-audited. Gate the last commit (`-Head`), so the auditors read a
+snapshot. `python .github/scripts/audit_coverage.py --findings` must pass. If
 this version is at or past the full audit's next-due version in `CLAUDE.md` rule 8, say so as the command directs.
 
 ### 7. Release notes and commit

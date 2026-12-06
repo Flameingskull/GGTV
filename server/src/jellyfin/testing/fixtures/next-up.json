@@ -1,0 +1,25 @@
+{
+  "Items": [
+    {
+      "Name": "The Second Morning",
+      "ServerId": "f0000000000000000000000000000001",
+      "Id": "e0000000000000000000000000000102",
+      "PremiereDate": "2019-03-11T00:00:00.0000000Z",
+      "CommunityRating": 7.8,
+      "RunTimeTicks": 25500000000,
+      "ProductionYear": 2019,
+      "IndexNumber": 2,
+      "ParentIndexNumber": 1,
+      "IsFolder": false,
+      "Type": "Episode",
+      "UserData": { "PlaybackPositionTicks": 0, "PlayCount": 0, "IsFavorite": false, "Played": false },
+      "SeriesName": "Example Show",
+      "SeriesId": "a0000000000000000000000000000001",
+      "SeasonId": "d0000000000000000000000000000011",
+      "SeasonName": "Season 1",
+      "MediaType": "Video"
+    }
+  ],
+  "TotalRecordCount": 1,
+  "StartIndex": 0
+}

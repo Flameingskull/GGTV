@@ -8,7 +8,12 @@ argument-hint: "<build: new | safe | slice> [base ref]"
 
 Arguments: `$ARGUMENTS`. Every build type gets the same gate: **one audit and one fix round** (owner, 2026-11-13; see
 "One pass, no loops" in `CLAUDE.md` rule 8). The build type only names the caller. The base ref is what the work
-is compared with: the last commit before the work for a `/safe-build` stage, otherwise `origin/main`.
+is compared with: the build's base ref, the last commit before any of the build's work.
+
+**When (owner, 2026-11-30; same rule in GGTV and FitLens):** only after the coder worker has finished the build's
+primary list, every chosen item's orders and their review corrections (`queue-orders.ps1 -Status`). The gate never
+holds up designing, queueing, running or reviewing new code, and its fix orders are queued behind the primary list,
+never ahead of it. One gate covers everything the build coded.
 
 `CLAUDE.md` rule 8 says only a test that drives a function is proof, and that usage limits shrink what is audited, never
 how well. So this is the same method as `/function-audit` and `/code-audit`, on a narrower scope: every function the
@@ -34,17 +39,17 @@ flowchart LR
 ## 1. Scope: the pack
 
 ```powershell
-pwsh -NoProfile -File .claude/scripts/gate-pack.ps1 -Version <version> -Base <base> [-Head <unit commit>] -Issues <n,n> [-Out <folder>/gate-<stage>]
+pwsh -NoProfile -File .claude/scripts/gate-pack.ps1 -Version <version> -Base <base> [-Head <unit commit>] -Issues <n,n> [-Out <folder>/gate]
 ```
 
-**A gate of a commit (`-Head`)** is the normal case while the coder worker is still running later orders (owner,
-2026-11-27: work is queued ahead so Claude's limits never stop the coder). The pack then names a snapshot,
+**A gate of a commit (`-Head`)** is the normal case: the auditors read a fixed snapshot of the build's last commit,
+whatever the worker does next (owner, 2026-11-27). The pack then names a snapshot,
 `nimbalyst-local/gate-tree/<sha>/` (a `git worktree` of that commit), and the auditors read the code there, never in
 the working tree. Ledgers and findings are still written in the main tree: `docs/` is refused to the coder, so the
 worker never touches them. Without `-Head` the gate reads the working tree, which is right only when the worker is
 idle (`queue-orders.ps1 -Status`).
 
-It writes `gate/pack.md` in the build folder (a `/safe-build` stage gives each gate its own folder with `-Out`): the
+It writes `gate/pack.md` in the build folder (`-Out` names another folder when one is needed): the
 base ref, every changed file with its audit area (untracked ones too, which `git diff` doesn't show), each item's title
 and acceptance criteria read from the issue as it is now, and beside it one patch per area and the existing ledger rows
 for those files. Its last lines say who runs:
@@ -63,7 +68,7 @@ exception to spawning no backlog agents. They are read-only.
 
 ## 2. Brief: the pack, and only the pack
 
-**Fresh auditors for every gate** (each `/safe-build` stage included): a new agent is cheaper than waking one whose
+**Fresh auditors for every gate**: a new agent is cheaper than waking one whose
 cache has expired, and it hasn't seen the earlier stages' claims. **Launch them one at a time** (owner, 2026-11-29;
 `build-core`, "One Claude agent at a time"): the next auditor starts only when the last has returned, each with a
 description starting "Gate" and told to write its findings file and ledger rows as it goes, so a usage limit loses at
@@ -112,7 +117,7 @@ the round is filed for a later build.
    type that owns the item, given the finding ids and the findings files' paths, never a pasted report. In
    `/slice-build`, the main session owns them.
 2. **Fix.** The Fix job writes the fix orders (`local-coder`, step 5): the finding restated, the exact fix, a test that
-   drives it, and the same pattern swept elsewhere. The main session queues them as one job for the coder worker (`queue-orders.ps1`), and one
+   drives it, and the same pattern swept elsewhere. The main session queues them as one job for the coder worker (`queue-orders.ps1`), behind the primary list, and one
    **Review job** reviews each against its own patch, with at most one correction order per fix order, and no more.
    Neither certifies the fix nor edits a ledger.
 3. **Stop there.** No auditor re-check, no second round. Each finding the round didn't resolve goes to step 6 as an

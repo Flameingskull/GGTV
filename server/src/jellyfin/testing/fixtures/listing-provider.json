@@ -1,0 +1,7 @@
+{
+  "Id": "72000000000000000000000000000001",
+  "Type": "xmltv",
+  "Path": "http://ggtv.test:8410/example/guide.xml",
+  "EnableAllTuners": true,
+  "EnabledTuners": []
+}

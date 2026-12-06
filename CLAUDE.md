@@ -77,7 +77,9 @@ order, issue, ledger, release note or log. It ran Jellyfin 12.4.0 on 2026-11-26.
      by putting every action needed to resolve its findings into GitHub issues, the tracker and the roadmap, so any
      build picks them up, and it isn't finished until that's done.
    - **Every build runs the audit gate** (`.claude/skills/build-audit/SKILL.md`) before it pushes: the same auditors and
-     method, on only the functions that build touched. Must-fix findings go back to the local coder as fix orders.
+     method, on only the functions that build touched. **After the coding (owner, 2026-11-30):** it runs once the coder
+     has finished the build's primary list (every chosen item's orders and corrections), never holding up new code,
+     and its fix orders queue behind that list. Same rule in GGTV and FitLens. Must-fix findings go back to the local coder as fix orders.
      Findings not caused by the build are filed, not fixed. Coders never write ledgers, and auditors still fix nothing.
      `audit_coverage.py --findings` checks that every finding in a ledger names its issue.
    - **One pass, no loops (every build type).** Each work order gets one review and at most one correction order. The
@@ -228,7 +230,8 @@ The field mapping, the six parity steps, the traps, and how `backlog.py` and the
   `/new-build auto` builds everything `ready`; `/new-build 12 15` builds those issues. It runs until it's done.
 - **`/safe-build`** (`.claude/skills/safe-build/SKILL.md`) works exactly like `/new-build` but keeps the usage limits
   in mind: it sizes the build to the usage left as core and stretch stages, commits each stage locally behind a budget
-  checkpoint and an audit gate, keeps a reserve for review and CI fixes, and pushes `main` once.
+  checkpoint, runs one audit gate after the coder has finished every stage, keeps a reserve for review and CI fixes,
+  and pushes `main` once.
 - **`/slice-build`** (`.claude/skills/slice-build/SKILL.md`) is the smallest safe release. It spawns no backlog agents
   (the gate's read-only auditors and the tracker Clerk are the exceptions) and ships one item or one complete slice of
   an issue (`Refs #N` until every acceptance criterion is met), capped at about 6 files and 400 lines, with two CI

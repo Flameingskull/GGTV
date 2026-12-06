@@ -95,3 +95,6 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   on the working tree as well as the patch.
 - 2026-11-27: never ask the coder to run a command its permissions refuse. In the #78 probe, after three refused
   `find` calls it repeated one glob call 934 times instead of reporting (#87).
+- 2026-12-02: never write "then a final newline" in "Done when". The coder can't check it (no `wc`, bash refused
+  in its PowerShell shell), so it repeats no-op edits until the 10-minute stop with no report (13-49, 13-66, 13-67).
+  Give the line count only; a formatting pass adds missing final newlines.

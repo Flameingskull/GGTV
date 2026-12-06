@@ -1,0 +1,45 @@
+[
+  {
+    "PlayState": {
+      "PositionTicks": 6000000000,
+      "CanSeek": true,
+      "IsPaused": false,
+      "IsMuted": false,
+      "MediaSourceId": "c1000000000000000000000000000001",
+      "PlayMethod": "Transcode",
+      "RepeatMode": "RepeatNone",
+      "PlaybackOrder": "Default"
+    },
+    "Id": "50000000000000000000000000000001",
+    "UserId": "b0000000000000000000000000000002",
+    "UserName": "viewer-one",
+    "Client": "Jellyfin Web",
+    "LastActivityDate": "2026-11-27T19:02:11.0000000Z",
+    "DeviceName": "Living room TV",
+    "DeviceId": "device-0001",
+    "IsActive": true,
+    "NowPlayingItem": {
+      "Name": "Example Channel",
+      "Id": "c1000000000000000000000000000001",
+      "Type": "TvChannel",
+      "MediaType": "Video"
+    }
+  },
+  {
+    "PlayState": {
+      "CanSeek": false,
+      "IsPaused": false,
+      "IsMuted": false,
+      "RepeatMode": "RepeatNone",
+      "PlaybackOrder": "Default"
+    },
+    "Id": "50000000000000000000000000000002",
+    "UserId": "b0000000000000000000000000000001",
+    "UserName": "admin-one",
+    "Client": "Jellyfin Android",
+    "LastActivityDate": "2026-11-27T18:40:00.0000000Z",
+    "DeviceName": "Phone",
+    "DeviceId": "device-0002",
+    "IsActive": true
+  }
+]

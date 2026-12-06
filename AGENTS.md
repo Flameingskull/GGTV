@@ -16,6 +16,9 @@ job: do exactly what it says, nothing more.
 6. If the text the order says to find isn't there exactly, don't edit anything nearby instead: report Status
    `stopped` and say what you found.
 7. Before you finish, go through the order's **Done when** checklist and check each item against your changes.
+   Check line counts by reading the file once with the read tool: its last line number is the count. Don't run a
+   command to count lines, and never make an edit that changes nothing. If an item still doesn't match after one
+   read, answer it "no" in the report and finish: the review decides.
 8. End with the report the order asks for (the format is at the end of every order).
 
 A file you wrote earlier in the same task is your own work, not something that was "already there": when you

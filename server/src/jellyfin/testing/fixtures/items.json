@@ -1,0 +1,43 @@
+{
+  "Items": [
+    {
+      "Name": "The First Morning",
+      "ServerId": "f0000000000000000000000000000001",
+      "Id": "e0000000000000000000000000000101",
+      "PremiereDate": "2019-03-04T00:00:00.0000000Z",
+      "Overview": "A made-up episode for the contract tests.",
+      "Genres": ["Drama"],
+      "RunTimeTicks": 26000000000,
+      "ProductionYear": 2019,
+      "IndexNumber": 1,
+      "ParentIndexNumber": 1,
+      "IsFolder": false,
+      "Type": "Episode",
+      "UserData": {
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 1,
+        "IsFavorite": false,
+        "LastPlayedDate": "2026-10-27T20:15:00.0000000Z",
+        "Played": true,
+        "ItemId": "e0000000000000000000000000000101"
+      },
+      "SeriesName": "Example Show",
+      "SeriesId": "a0000000000000000000000000000001",
+      "SeasonId": "d0000000000000000000000000000011",
+      "SeasonName": "Season 1",
+      "LocationType": "FileSystem",
+      "MediaType": "Video"
+    },
+    {
+      "Name": "Example Film",
+      "ServerId": "f0000000000000000000000000000001",
+      "Id": "e0000000000000000000000000000901",
+      "IsFolder": false,
+      "Type": "Movie",
+      "UserData": { "PlaybackPositionTicks": 0, "PlayCount": 0, "IsFavorite": false, "Played": false },
+      "MediaType": "Video"
+    }
+  ],
+  "TotalRecordCount": 2,
+  "StartIndex": 0
+}
