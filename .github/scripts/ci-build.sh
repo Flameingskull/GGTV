@@ -43,6 +43,7 @@ step() {
 step "install" npm ci
 step "typecheck" npm run typecheck
 step "lint" npm run lint
+step "format check" npm run format:check
 step "test" npm test
 step "build" npm run build
 step "docker image" docker build --build-arg "VERSION=$TAG" -t "$IMAGE:$TAG" .

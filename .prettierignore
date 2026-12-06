@@ -1,0 +1,14 @@
+# What `npm run format:check` leaves alone (#79). Prettier also skips everything .gitignore lists (node_modules,
+# dist, nimbalyst-local).
+dist/
+# Written by npm, never by hand.
+package-lock.json
+# Markdown, YAML, the docs and the workflow's own files are written by the project's agents, not the coder: they stay
+# as written.
+*.md
+*.yml
+*.yaml
+docs/
+.claude/
+# The coder's own permissions, which the coder can't edit.
+opencode.json
