@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { readSpikeConfig, type SpikeConfig } from './spike/config.js';
 
 // Identifiers existing installs depend on: Jellyfin and every user's setup use this port and this database file, so
 // they never change (standing rule 1, #11).
@@ -13,6 +14,8 @@ export interface Config {
   version: string;
   /** The built GUI (web/dist), found relative to this file both in the repository and in the image. */
   webRoot: string;
+  /** The feasibility spike's settings (#14): null unless GGTV_SPIKE=1. */
+  spike: SpikeConfig | null;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -20,5 +23,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dbPath: env.GGTV_DB_PATH || DEFAULT_DB_PATH,
     version: env.GGTV_VERSION || '0.0.0-dev',
     webRoot: fileURLToPath(new URL('../../web/dist', import.meta.url)),
+    spike: readSpikeConfig(env),
   };
 }

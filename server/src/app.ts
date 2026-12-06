@@ -1,6 +1,7 @@
 import fastifyStatic from '@fastify/static';
 import type Database from 'better-sqlite3';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import { registerSpikeRoutes, type SpikeOptions } from './spike/routes.js';
 
 export interface AppOptions {
   version: string;
@@ -9,6 +10,8 @@ export interface AppOptions {
   webRoot?: string;
   /** true logs to standard output; tests pass a stream to read what would be logged. */
   logger?: boolean | { stream: { write(line: string): void } };
+  /** The feasibility spike (#14). Its URLs exist only when this is given, which index.ts does when GGTV_SPIKE=1. */
+  spike?: SpikeOptions;
 }
 
 export interface Health {
@@ -61,6 +64,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     request.log.info(`Route ${route} not found`);
     return reply.code(404).send({ message: `Route ${route} not found`, error: 'Not Found', statusCode: 404 });
   });
+
+  if (options.spike) {
+    registerSpikeRoutes(app, options.spike, options.version);
+  }
 
   if (options.webRoot) {
     await app.register(fastifyStatic, { root: options.webRoot });

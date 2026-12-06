@@ -17,7 +17,12 @@ function openOrExit(): OpenedDatabase {
 }
 
 const { db } = openOrExit();
-const app = await buildApp({ version: config.version, db, webRoot: config.webRoot, logger: true });
+const spike = config.spike === null ? undefined : { config: config.spike };
+const app = await buildApp({ version: config.version, db, webRoot: config.webRoot, logger: true, spike });
+if (config.spike !== null) {
+  const state = config.spike.problems.length === 0 ? 'ready' : config.spike.problems.join(' ');
+  app.log.warn(`The feasibility spike is on (GGTV_SPIKE=1) under /spike/: ${state}`);
+}
 
 // Docker stops the container with SIGTERM: finish open requests, then close the database cleanly.
 async function shutdown(signal: string): Promise<void> {
