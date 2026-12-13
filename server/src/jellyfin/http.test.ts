@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JellyfinError } from './errors.js';
 import { buildUrl, createJellyfinHttp } from './http.js';
-import { TEST_API_KEY, TEST_BASE_URL, fakeClient } from './testing/fake-fetch.js';
+import { TEST_API_KEY, TEST_BASE_URL, fakeClient, fakeFetch } from './testing/fake-fetch.js';
 
 // The HTTP layer every Jellyfin call goes through (#13): the key only in the header, timeouts, bounded retry for
 // GETs only, and a typed error for every failure.
@@ -96,6 +96,32 @@ describe('retry', () => {
     expect(error.message).toBe('GET /Items: no answer within 50 ms');
     expect(client.calls).toHaveLength(3);
   });
+
+  it('retries a GET after a 429 answer and returns the next good answer', async () => {
+    const client = fakeClient((call, index) => (index === 0 ? { status: 429 } : { json: { ok: true } }));
+    await expect(client.http.getJson('/Items')).resolves.toEqual({ ok: true });
+    expect(client.calls).toHaveLength(2);
+  });
+
+  it('waits longer before each retry', async () => {
+    const times: number[] = [];
+    const fake = fakeFetch(() => {
+      times.push(Date.now());
+      return { status: 503 };
+    });
+    const http = createJellyfinHttp({
+      baseUrl: TEST_BASE_URL,
+      apiKey: TEST_API_KEY,
+      clientVersion: '0.1.2',
+      retryDelayMs: 20,
+      fetch: fake.fetch,
+    });
+    expect((await failure(http.getJson('/Items'))).status).toBe(503);
+    expect(times).toHaveLength(3);
+    // The waits are 20 ms, then 40 ms; a timer may fire a millisecond or two early by the clock.
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(18);
+    expect(times[2] - times[1]).toBeGreaterThanOrEqual(38);
+  });
 });
 
 describe('answers', () => {
@@ -129,6 +155,41 @@ describe('answers', () => {
     const error = await failure(http.getJson('/Items'));
     expect(error.kind).toBe('network');
     expect(called).toBe(false);
+  });
+
+  it('still answers when the log throws', async () => {
+    const fake = fakeFetch(() => ({ json: { ok: true } }));
+    const http = createJellyfinHttp({
+      baseUrl: TEST_BASE_URL,
+      apiKey: TEST_API_KEY,
+      clientVersion: '0.1.2',
+      log: () => {
+        throw new Error('the log is broken');
+      },
+      fetch: fake.fetch,
+    });
+    await expect(http.getJson('/Items')).resolves.toEqual({ ok: true });
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it('refuses an API key or version a header cannot carry, before any call and without the key in the error', () => {
+    const fake = fakeFetch(() => ({ json: {} }));
+    const create = (apiKey: string, clientVersion = '0.1.2') => () =>
+      createJellyfinHttp({ baseUrl: TEST_BASE_URL, apiKey, clientVersion, fetch: fake.fetch });
+    expect(create('abc\ndef')).toThrow("configuration: the Jellyfin API key holds a character a header can't carry");
+    expect(create('abc"def')).toThrow(JellyfinError);
+    expect(create('abc\u00e9')).toThrow(JellyfinError);
+    expect(create(TEST_API_KEY, '0.1.2\r')).toThrow("GGTV's version holds a character a header can't carry");
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it('refuses a device id or token a header cannot carry, without calling Jellyfin', async () => {
+    const client = fakeClient(() => ({ json: {} }));
+    const unsafeToken = client.http.send('POST', '/Sessions/Logout', { accessToken: 'a"b' });
+    await expect(unsafeToken).rejects.toMatchObject({ kind: 'contract', endpoint: 'POST /Sessions/Logout' });
+    const unsafeDevice = client.http.send('POST', '/Users/AuthenticateByName', { anonymous: true, deviceId: 'd\n1' });
+    await expect(unsafeDevice).rejects.toMatchObject({ kind: 'contract' });
+    expect(client.calls).toHaveLength(0);
   });
 });
 

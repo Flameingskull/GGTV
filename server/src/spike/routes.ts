@@ -93,7 +93,8 @@ export function registerSpikeRoutes(app: FastifyInstance, options: SpikeOptions,
     }
     try {
       const episodes = await readEpisodes(http, config);
-      const programmes = guideProgrammes(episodes, config.startSeconds, channel.startedAt() ?? time);
+      const stitched = await channel.episodeSeconds();
+      const programmes = guideProgrammes(episodes, config.startSeconds, channel.startedAt() ?? time, stitched);
       return reply.type('application/xml; charset=utf-8').send(renderGuide(programmes));
     } catch (error) {
       return sendText(reply, 502, `The spike could not build its guide: ${reason(error)}`);

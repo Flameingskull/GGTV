@@ -23,7 +23,7 @@ describe('getMasterPlaylist', () => {
   it('reads the playlist and the path of each stream playlist, without any key in them', async () => {
     const client = fakeClient(() => ({ text: fixtureText('master.m3u8') }));
     const playlist = await getMasterPlaylist(client.http, ITEM, OPTIONS);
-    expect(playlist.text.startsWith('#EXTM3U')).toBe(true);
+    expect(JSON.stringify(playlist)).not.toContain('made-up-key');
     expect(playlist.variantPaths).toEqual([
       `/Videos/${ITEM}/main.m3u8?DeviceId=ggtv-test&MediaSourceId=${ITEM}&PlaySessionId=p0001` +
         '&VideoCodec=h264&AudioCodec=aac&SegmentContainer=ts',

@@ -17,6 +17,11 @@ export interface SpikeChannel {
   playlist(): Promise<string>;
   /** When the current tune-in started (milliseconds since 1970), or null when there is none. */
   startedAt(): number | null;
+  /**
+   * How long each episode plays in the current tune-in, in seconds: the sums of its stitched segments' durations,
+   * episode 1 first. null when there is no tune-in or its read from Jellyfin failed.
+   */
+  episodeSeconds(): Promise<number[] | null>;
 }
 
 async function readEpisode(
@@ -82,6 +87,22 @@ export function createSpikeChannel(http: JellyfinHttp, config: SpikeConfig, now:
     },
     startedAt() {
       return tuneIn !== null && now() - lastRequestAt <= IDLE_RESET_MS ? tuneIn.startedAt : null;
+    },
+    async episodeSeconds() {
+      const current = tuneIn;
+      if (current === null || now() - lastRequestAt > IDLE_RESET_MS) {
+        return null;
+      }
+      try {
+        const seconds = [0, 0];
+        for (const segment of await current.segments) {
+          seconds[segment.episode] += segment.duration;
+        }
+        return seconds;
+      } catch {
+        // The stream request that started this read reports the failure; the guide falls back to running times.
+        return null;
+      }
     },
   };
 }

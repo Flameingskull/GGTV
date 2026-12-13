@@ -1,3 +1,4 @@
+import { ID_BATCH_SIZE, idBatches } from './batches.js';
 import type { JellyfinHttp } from './http.js';
 import { parseItemsPage } from './parse.js';
 import type { ItemsPage } from './types.js';
@@ -54,8 +55,23 @@ function pageQuery(query: PageQuery): Record<string, string | number | readonly 
   };
 }
 
-/** Library items with metadata and filters (GET /Items). */
+/**
+ * Library items with metadata and filters (GET /Items). A list of more than ID_BATCH_SIZE ids is asked for in
+ * batches, so no address grows too long, and the answers are joined in batch order (startIndex and limit apply to
+ * each batch). An empty id list answers no items without asking Jellyfin, which would read it as "every item".
+ */
 export async function getItems(http: JellyfinHttp, query: ItemsQuery): Promise<ItemsPage> {
+  if (query.ids !== undefined && query.ids.length === 0) {
+    return { items: [], totalRecordCount: 0, startIndex: 0 };
+  }
+  if (query.ids !== undefined && query.ids.length > ID_BATCH_SIZE) {
+    const pages: ItemsPage[] = [];
+    for (const ids of idBatches(query.ids)) {
+      pages.push(await getItems(http, { ...query, ids }));
+    }
+    const totalRecordCount = pages.reduce((sum, page) => sum + page.totalRecordCount, 0);
+    return { items: pages.flatMap((page) => page.items), totalRecordCount, startIndex: 0 };
+  }
   const answer = await http.getJson('/Items', {
     ...pageQuery(query),
     parentId: query.parentId,
@@ -69,13 +85,17 @@ export async function getItems(http: JellyfinHttp, query: ItemsQuery): Promise<I
     searchTerm: query.searchTerm,
     enableUserData: true,
   });
-  return parseItemsPage(answer, 'GET /Items');
+  return parseItemsPage(answer, 'GET /Items', true);
 }
 
 /** The user's Next Up episodes (GET /Shows/NextUp), optionally for one series. */
 export async function getNextUp(http: JellyfinHttp, query: NextUpQuery): Promise<ItemsPage> {
-  const answer = await http.getJson('/Shows/NextUp', { ...pageQuery(query), seriesId: query.seriesId });
-  return parseItemsPage(answer, 'GET /Shows/NextUp');
+  const answer = await http.getJson('/Shows/NextUp', {
+    ...pageQuery(query),
+    seriesId: query.seriesId,
+    enableUserData: true,
+  });
+  return parseItemsPage(answer, 'GET /Shows/NextUp', true);
 }
 
 /** A series' episodes in Jellyfin's order, season by season (GET /Shows/{seriesId}/Episodes). */
@@ -83,8 +103,9 @@ export async function getEpisodes(http: JellyfinHttp, seriesId: string, query: E
   const answer = await http.getJson(`/Shows/${encodeURIComponent(seriesId)}/Episodes`, {
     ...pageQuery(query),
     seasonId: query.seasonId,
+    enableUserData: true,
   });
-  return parseItemsPage(answer, 'GET /Shows/{seriesId}/Episodes');
+  return parseItemsPage(answer, 'GET /Shows/{seriesId}/Episodes', true);
 }
 
 /** The user's started-but-unfinished items (GET /UserItems/Resume). */
@@ -93,6 +114,7 @@ export async function getResumeItems(http: JellyfinHttp, query: ResumeQuery): Pr
     ...pageQuery(query),
     parentId: query.parentId,
     mediaTypes: query.mediaTypes ?? ['Video'],
+    enableUserData: true,
   });
-  return parseItemsPage(answer, 'GET /UserItems/Resume');
+  return parseItemsPage(answer, 'GET /UserItems/Resume', true);
 }

@@ -7,7 +7,14 @@ import { fixtureJson, withoutField } from './testing/fixtures.js';
 // deletes one field the code relies on and expects a contract error naming it.
 
 const ITEM_FIELDS = ['Items', 'TotalRecordCount', 'Items.0.Id', 'Items.0.Name', 'Items.0.Type'];
-const USER_DATA_FIELDS = ['Items.0.UserData.PlaybackPositionTicks', 'Items.0.UserData.PlayCount', 'Items.0.UserData.Played'];
+const USER_DATA_FIELDS = [
+  'Items.0.UserData',
+  'Items.0.UserData.PlaybackPositionTicks',
+  'Items.0.UserData.PlayCount',
+  'Items.0.UserData.Played',
+];
+/** The progress of an item never watched, as Jellyfin sends it when a read names a user. */
+const USER_DATA = { PlaybackPositionTicks: 0, PlayCount: 0, Played: false };
 
 function where(path: string): string {
   return `response.${path}`.replace(/\.(\d+)\./g, '[$1].');
@@ -52,11 +59,19 @@ describe('getItems', () => {
   it('reads an empty library as no items, and a large one in full', async () => {
     const empty = fakeClient(() => ({ json: { Items: [], TotalRecordCount: 0, StartIndex: 0 } }));
     await expect(getItems(empty.http, { userId: 'u1' })).resolves.toEqual({ items: [], totalRecordCount: 0, startIndex: 0 });
-    const many = Array.from({ length: 2000 }, (_, index) => ({ Id: `id${index}`, Name: `Episode ${index}`, Type: 'Episode' }));
+    const many = Array.from({ length: 2000 }, (_, index) => ({
+      Id: `id${index}`,
+      Name: `Episode ${index}`,
+      Type: 'Episode',
+      UserData: USER_DATA,
+    }));
     const large = fakeClient(() => ({ json: { Items: many, TotalRecordCount: 2000 } }));
     const page = await getItems(large.http, { userId: 'u1', limit: 2000 });
     expect(page.items).toHaveLength(2000);
-    expect(page.items[1999]).toMatchObject({ id: 'id1999', userData: null });
+    expect(page.items[1999]).toMatchObject({
+      id: 'id1999',
+      userData: { playbackPositionTicks: 0, playCount: 0, played: false, lastPlayedDate: null },
+    });
     expect(page.startIndex).toBe(0);
   });
 
@@ -76,6 +91,32 @@ describe('getItems', () => {
       message: 'GET /Items: response.Items[0].IndexNumber is not a number',
     });
   });
+
+  it('asks for a long id list in batches of 100 and joins the answers in order', async () => {
+    const wanted = Array.from({ length: 250 }, (_, index) => `id${index}`);
+    const asked = (url: string): string[] => (new URL(url).searchParams.get('ids') ?? '').split(',');
+    const client = fakeClient((call) => {
+      const items = asked(call.url).map((id) => ({ Id: id, Name: id, Type: 'Episode', UserData: USER_DATA }));
+      return { json: { Items: items, TotalRecordCount: items.length } };
+    });
+    const page = await getItems(client.http, { userId: 'u1', ids: wanted });
+    expect(client.calls.map((call) => asked(call.url).length)).toEqual([100, 100, 50]);
+    expect(page.items.map((item) => item.id)).toEqual(wanted);
+    expect(page.totalRecordCount).toBe(250);
+    expect(page.startIndex).toBe(0);
+  });
+
+  it('asks for 100 ids in one call, and answers no ids as no items without asking Jellyfin', async () => {
+    const client = fakeClient(() => ({ json: { Items: [], TotalRecordCount: 0 } }));
+    await getItems(client.http, { userId: 'u1', ids: Array.from({ length: 100 }, (_, index) => `id${index}`) });
+    expect(client.calls).toHaveLength(1);
+    await expect(getItems(client.http, { userId: 'u1', ids: [] })).resolves.toEqual({
+      items: [],
+      totalRecordCount: 0,
+      startIndex: 0,
+    });
+    expect(client.calls).toHaveLength(1);
+  });
 });
 
 describe('getNextUp', () => {
@@ -86,7 +127,7 @@ describe('getNextUp', () => {
     expect(page.items[0]).toMatchObject({ name: 'The Second Morning', indexNumber: 2, communityRating: 7.8 });
     expect(client.calls[0].url).toBe(
       'http://jellyfin.test:8096/Shows/NextUp?userId=u1&limit=1&fields=Overview%2CGenres' +
-        '&seriesId=a0000000000000000000000000000001',
+        '&seriesId=a0000000000000000000000000000001&enableUserData=true',
     );
   });
 
@@ -107,7 +148,8 @@ describe('getEpisodes', () => {
       [1, 2, false],
     ]);
     expect(client.calls[0].url).toBe(
-      'http://jellyfin.test:8096/Shows/a0000000000000000000000000000001/Episodes?userId=u1&fields=Overview%2CGenres',
+      'http://jellyfin.test:8096/Shows/a0000000000000000000000000000001/Episodes?userId=u1&fields=Overview%2CGenres' +
+        '&enableUserData=true',
     );
   });
 
@@ -130,7 +172,8 @@ describe('getResumeItems', () => {
       lastPlayedDate: '2026-11-20T21:40:00.0000000Z',
     });
     expect(client.calls[0].url).toBe(
-      'http://jellyfin.test:8096/UserItems/Resume?userId=u1&fields=Overview%2CGenres&mediaTypes=Video',
+      'http://jellyfin.test:8096/UserItems/Resume?userId=u1&fields=Overview%2CGenres&mediaTypes=Video' +
+        '&enableUserData=true',
     );
   });
 

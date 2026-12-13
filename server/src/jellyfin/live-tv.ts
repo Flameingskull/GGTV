@@ -1,4 +1,4 @@
-import { fields } from './contract.js';
+import { contractError, fields } from './contract.js';
 import type { Fields } from './contract.js';
 import type { JellyfinHttp } from './http.js';
 
@@ -31,16 +31,25 @@ export interface LiveTvConfiguration {
 }
 
 export interface TunerHostInput {
-  /** Set to change a tuner already registered; leave out to add a new one. */
-  id?: string;
   url: string;
   friendlyName?: string;
   tunerCount?: number;
 }
 
+/** What updateTunerHost changes; every field left out keeps what Jellyfin has stored. */
+export interface TunerHostChanges {
+  url?: string;
+  friendlyName?: string;
+  tunerCount?: number;
+}
+
+/** What updateListingProvider changes; every field left out keeps what Jellyfin has stored. */
+export interface ListingProviderChanges {
+  path?: string;
+  enableAllTuners?: boolean;
+}
+
 export interface ListingProviderInput {
-  /** Set to change a guide already registered; leave out to add a new one. */
-  id?: string;
   path: string;
   /** Default true: the guide covers every tuner. */
   enableAllTuners?: boolean;
@@ -71,10 +80,10 @@ export async function getLiveTvConfiguration(http: JellyfinHttp): Promise<LiveTv
   };
 }
 
-/** Registers an M3U tuner, or changes the one named by input.id (POST /LiveTv/TunerHosts). */
+/** Registers a new M3U tuner (POST /LiveTv/TunerHosts). To change a registered one, use updateTunerHost. */
 export async function addTunerHost(http: JellyfinHttp, input: TunerHostInput): Promise<TunerHost> {
   const answer = await http.send('POST', '/LiveTv/TunerHosts', {
-    body: { Id: input.id, Type: 'm3u', Url: input.url, FriendlyName: input.friendlyName, TunerCount: input.tunerCount },
+    body: { Type: 'm3u', Url: input.url, FriendlyName: input.friendlyName, TunerCount: input.tunerCount },
   });
   return parseTunerHost(fields(answer, 'POST /LiveTv/TunerHosts'));
 }
@@ -84,11 +93,11 @@ export async function deleteTunerHost(http: JellyfinHttp, id: string): Promise<v
   await http.send('DELETE', '/LiveTv/TunerHosts', { query: { id } });
 }
 
-/** Registers an XMLTV guide, or changes the one named by input.id (POST /LiveTv/ListingProviders). */
+/** Registers a new XMLTV guide (POST /LiveTv/ListingProviders). To change one, use updateListingProvider. */
 export async function addListingProvider(http: JellyfinHttp, input: ListingProviderInput): Promise<ListingProvider> {
   const answer = await http.send('POST', '/LiveTv/ListingProviders', {
     query: { validateListings: input.validate === true, validateLogin: false },
-    body: { Id: input.id, Type: 'xmltv', Path: input.path, EnableAllTuners: input.enableAllTuners ?? true },
+    body: { Type: 'xmltv', Path: input.path, EnableAllTuners: input.enableAllTuners ?? true },
   });
   return parseListingProvider(fields(answer, 'POST /LiveTv/ListingProviders'));
 }
@@ -96,4 +105,60 @@ export async function addListingProvider(http: JellyfinHttp, input: ListingProvi
 /** Removes a registered guide (DELETE /LiveTv/ListingProviders). */
 export async function deleteListingProvider(http: JellyfinHttp, id: string): Promise<void> {
   await http.send('DELETE', '/LiveTv/ListingProviders', { query: { id } });
+}
+
+// Jellyfin replaces the whole stored entry when one is saved, so a change starts from every field stored now, read raw.
+async function storedEntry(
+  http: JellyfinHttp,
+  list: 'TunerHosts' | 'ListingProviders',
+  id: string,
+): Promise<Record<string, unknown>> {
+  const endpoint = 'GET /System/Configuration/livetv';
+  const answer = await http.getJson('/System/Configuration/livetv');
+  const index = fields(answer, endpoint)
+    .objList(list)
+    .findIndex((entry) => entry.str('Id') === id);
+  if (index === -1) {
+    throw contractError(endpoint, `response.${list}`, `has no entry with the id ${id}`);
+  }
+  return { ...((answer as Record<string, unknown[]>)[list][index] as Record<string, unknown>) };
+}
+
+/**
+ * Changes a registered tuner (POST /LiveTv/TunerHosts). Jellyfin replaces the whole stored entry, so this sends every
+ * stored field back with only the given changes, and settings made in Jellyfin's dashboard stay. An id that isn't
+ * registered is a contract error, and nothing is sent.
+ */
+export async function updateTunerHost(http: JellyfinHttp, id: string, changes: TunerHostChanges): Promise<TunerHost> {
+  const entry = await storedEntry(http, 'TunerHosts', id);
+  const body = {
+    ...entry,
+    Url: changes.url ?? entry.Url,
+    FriendlyName: changes.friendlyName ?? entry.FriendlyName,
+    TunerCount: changes.tunerCount ?? entry.TunerCount,
+  };
+  const answer = await http.send('POST', '/LiveTv/TunerHosts', { body });
+  return parseTunerHost(fields(answer, 'POST /LiveTv/TunerHosts'));
+}
+
+/**
+ * Changes a registered guide (POST /LiveTv/ListingProviders), keeping every stored field it isn't given, such as the
+ * channel mappings and categories set in Jellyfin's dashboard. An id that isn't registered is a contract error.
+ */
+export async function updateListingProvider(
+  http: JellyfinHttp,
+  id: string,
+  changes: ListingProviderChanges,
+): Promise<ListingProvider> {
+  const entry = await storedEntry(http, 'ListingProviders', id);
+  const body = {
+    ...entry,
+    Path: changes.path ?? entry.Path,
+    EnableAllTuners: changes.enableAllTuners ?? entry.EnableAllTuners,
+  };
+  const answer = await http.send('POST', '/LiveTv/ListingProviders', {
+    query: { validateListings: false, validateLogin: false },
+    body,
+  });
+  return parseListingProvider(fields(answer, 'POST /LiveTv/ListingProviders'));
 }

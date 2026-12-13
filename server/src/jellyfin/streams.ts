@@ -67,9 +67,8 @@ export function variantPaths(itemId: string, playlist: string): string[] {
   });
 }
 
+/** The master playlist's text isn't kept: Jellyfin puts the API key in it (api_key in each stream address). */
 export interface MasterPlaylist {
-  /** The playlist as Jellyfin sent it. */
-  text: string;
   /** From variantPaths: each stream playlist's path and query, ready for http.getText. */
   variantPaths: string[];
 }
@@ -84,7 +83,7 @@ export async function getMasterPlaylist(
   if (!text.trimStart().startsWith('#EXTM3U')) {
     throw new JellyfinError('contract', MASTER_ENDPOINT, 'the answer is not an HLS playlist');
   }
-  return { text, variantPaths: variantPaths(itemId, text) };
+  return { variantPaths: variantPaths(itemId, text) };
 }
 
 /**

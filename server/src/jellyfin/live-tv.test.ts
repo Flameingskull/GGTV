@@ -5,6 +5,8 @@ import {
   deleteListingProvider,
   deleteTunerHost,
   getLiveTvConfiguration,
+  updateListingProvider,
+  updateTunerHost,
 } from './live-tv.js';
 import { fakeClient } from './testing/fake-fetch.js';
 import { fixtureJson, withoutField } from './testing/fixtures.js';
@@ -69,12 +71,6 @@ describe('addTunerHost', () => {
     });
   });
 
-  it('changes a registered tuner when its id is given', async () => {
-    const client = fakeClient(() => ({ json: fixtureJson('tuner-host.json') }));
-    await addTunerHost(client.http, { id: TUNER, url: TUNER_URL });
-    expect(JSON.parse(client.calls[0].body ?? '')).toEqual({ Id: TUNER, Type: 'm3u', Url: TUNER_URL });
-  });
-
   it.each(['Id', 'Type', 'Url'])('fails when %s is missing', async (path) => {
     const client = fakeClient(() => ({ json: withoutField(fixtureJson('tuner-host.json'), path) }));
     await expect(addTunerHost(client.http, { url: TUNER_URL })).rejects.toMatchObject({
@@ -124,5 +120,70 @@ describe('deleteTunerHost and deleteListingProvider', () => {
   it('report a refused removal as an http error', async () => {
     const client = fakeClient(() => ({ status: 404 }));
     await expect(deleteTunerHost(client.http, TUNER)).rejects.toMatchObject({ kind: 'http', status: 404 });
+  });
+});
+
+describe('updateTunerHost', () => {
+  it('reads the stored tuner and sends every stored setting back with only the change', async () => {
+    const newUrl = 'http://ggtv.test:8410/example/channels-2.m3u';
+    const config = fixtureJson('live-tv-config.json') as { TunerHosts: Record<string, unknown>[] };
+    config.TunerHosts[0].AllowStreamSharing = false;
+    config.TunerHosts[0].UserAgent = 'x';
+    const client = fakeClient((call) =>
+      call.method === 'GET' ? { json: config } : { json: fixtureJson('tuner-host.json') },
+    );
+    await expect(updateTunerHost(client.http, TUNER, { url: newUrl })).resolves.toMatchObject({ id: TUNER });
+    expect(client.calls.map((call) => call.method)).toEqual(['GET', 'POST']);
+    expect(client.calls[1].url).toBe(`${BASE}/LiveTv/TunerHosts`);
+    expect(JSON.parse(client.calls[1].body ?? '')).toEqual({
+      Id: TUNER,
+      Url: newUrl,
+      Type: 'm3u',
+      FriendlyName: 'GGTV',
+      ImportFavoritesOnly: false,
+      AllowHWTranscoding: false,
+      TunerCount: 0,
+      AllowStreamSharing: false,
+      UserAgent: 'x',
+    });
+  });
+});
+
+describe('updates of an id that is not registered', () => {
+  it('fail with a contract error and send nothing', async () => {
+    const client = fakeClient(() => ({ json: fixtureJson('live-tv-config.json') }));
+    await expect(updateTunerHost(client.http, 'not-registered', { tunerCount: 2 })).rejects.toMatchObject({
+      kind: 'contract',
+      message: 'GET /System/Configuration/livetv: response.TunerHosts has no entry with the id not-registered',
+    });
+    await expect(updateListingProvider(client.http, 'not-registered', { path: GUIDE_URL })).rejects.toMatchObject({
+      kind: 'contract',
+      message: 'GET /System/Configuration/livetv: response.ListingProviders has no entry with the id not-registered',
+    });
+    expect(client.calls.map((call) => call.method)).toEqual(['GET', 'GET']);
+  });
+});
+
+describe('updateListingProvider', () => {
+  it('keeps the stored channel mappings and categories, and changes only the guide address', async () => {
+    const newUrl = 'http://ggtv.test:8410/example/guide-2.xml';
+    const config = fixtureJson('live-tv-config.json') as { ListingProviders: Record<string, unknown>[] };
+    config.ListingProviders[0].ChannelMappings = [{ Name: 'a', Value: 'b' }];
+    config.ListingProviders[0].MovieCategories = ['Movie'];
+    const client = fakeClient((call) =>
+      call.method === 'GET' ? { json: config } : { json: fixtureJson('listing-provider.json') },
+    );
+    await expect(updateListingProvider(client.http, GUIDE, { path: newUrl })).resolves.toMatchObject({ id: GUIDE });
+    expect(client.calls[1].method).toBe('POST');
+    expect(client.calls[1].url).toBe(`${BASE}/LiveTv/ListingProviders?validateListings=false&validateLogin=false`);
+    expect(JSON.parse(client.calls[1].body ?? '')).toEqual({
+      Id: GUIDE,
+      Type: 'xmltv',
+      Path: newUrl,
+      EnableAllTuners: true,
+      EnabledTuners: [],
+      ChannelMappings: [{ Name: 'a', Value: 'b' }],
+      MovieCategories: ['Movie'],
+    });
   });
 });

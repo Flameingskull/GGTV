@@ -53,7 +53,7 @@ export interface JellyfinItem {
   communityRating: number | null;
   /** The entry's own id in a playlist (GET /Playlists/{id}/Items only); moves and removals use it. */
   playlistItemId: string | null;
-  /** The viewer's progress; present when the request named a user. */
+  /** The viewer's progress. Every read that names a user requires it; null only on a session's now-playing item. */
   userData: UserData | null;
 }
 

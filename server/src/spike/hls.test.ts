@@ -70,7 +70,7 @@ describe('signedSegmentUrl', () => {
 });
 
 describe('renderLivePlaylist', () => {
-  it('lists the window from the tune-in, with the discontinuity before episode 2 and no end yet', () => {
+  it('starts at the tune-in with the playing segment third from the end, where players join', () => {
     expect(renderLivePlaylist(stitched(4, 4), 0).split('\n')).toEqual([
       '#EXTM3U',
       '#EXT-X-VERSION:3',
@@ -83,32 +83,39 @@ describe('renderLivePlaylist', () => {
       'http://j/a/1.ts',
       '#EXTINF:10.000,',
       'http://j/a/2.ts',
-      '#EXTINF:10.000,',
-      'http://j/a/3.ts',
-      '#EXT-X-DISCONTINUITY',
-      '#EXTINF:10.000,',
-      'http://j/b/0.ts',
-      '#EXTINF:10.000,',
-      'http://j/b/1.ts',
       '',
     ]);
   });
 
-  it('moves with the position and counts the discontinuity once episode 1 has left the window', () => {
+  it('moves with the position, keeping the playing segment third from the end', () => {
+    const urls = (playlist: string) => playlist.split('\n').filter((line) => line.startsWith('http'));
     const at35 = renderLivePlaylist(stitched(4, 4), 35);
-    expect(at35).toContain('#EXT-X-MEDIA-SEQUENCE:3\n#EXT-X-DISCONTINUITY-SEQUENCE:0\n#EXTINF:10.000,\nhttp://j/a/3.ts\n');
+    expect(at35).toContain('#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-DISCONTINUITY-SEQUENCE:0\n');
+    expect(urls(at35)).toEqual([
+      'http://j/a/0.ts',
+      'http://j/a/1.ts',
+      'http://j/a/2.ts',
+      'http://j/a/3.ts',
+      'http://j/b/0.ts',
+      'http://j/b/1.ts',
+    ]);
     expect(at35).toContain('http://j/a/3.ts\n#EXT-X-DISCONTINUITY\n#EXTINF:10.000,\nhttp://j/b/0.ts\n');
-    expect(at35.endsWith('http://j/b/3.ts\n#EXT-X-ENDLIST\n')).toBe(true);
-    const at40 = renderLivePlaylist(stitched(4, 4), 40);
-    expect(at40).toContain('#EXT-X-MEDIA-SEQUENCE:4\n#EXT-X-DISCONTINUITY-SEQUENCE:1\n#EXTINF:10.000,\nhttp://j/b/0.ts\n');
-    expect(at40).not.toContain('#EXT-X-DISCONTINUITY\n');
+    expect(at35).not.toContain('#EXT-X-ENDLIST');
+    const at75 = renderLivePlaylist(stitched(4, 4), 75);
+    expect(at75).toContain('#EXT-X-MEDIA-SEQUENCE:4\n#EXT-X-DISCONTINUITY-SEQUENCE:1\n');
+    expect(urls(at75)).toEqual(['http://j/b/0.ts', 'http://j/b/1.ts', 'http://j/b/2.ts', 'http://j/b/3.ts']);
+    expect(at75).not.toContain('#EXT-X-DISCONTINUITY\n');
+    expect(at75.endsWith('http://j/b/3.ts\n#EXT-X-ENDLIST\n')).toBe(true);
   });
 
   it('keeps the last segment and the end once the position is past both episodes', () => {
     const lines = renderLivePlaylist(stitched(1, 1), 500).split('\n');
     expect(lines.slice(3)).toEqual([
-      '#EXT-X-MEDIA-SEQUENCE:1',
-      '#EXT-X-DISCONTINUITY-SEQUENCE:1',
+      '#EXT-X-MEDIA-SEQUENCE:0',
+      '#EXT-X-DISCONTINUITY-SEQUENCE:0',
+      '#EXTINF:10.000,',
+      'http://j/a/0.ts',
+      '#EXT-X-DISCONTINUITY',
       '#EXTINF:10.000,',
       'http://j/b/0.ts',
       '#EXT-X-ENDLIST',

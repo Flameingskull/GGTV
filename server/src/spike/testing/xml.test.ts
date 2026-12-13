@@ -21,4 +21,20 @@ describe('parseXml', () => {
     expect(() => parseXml('<tv></tv>extra')).toThrow('text outside the root element');
     expect(() => parseXml('<tv a="1" a="2"></tv>')).toThrow('tv has a twice');
   });
+
+  it('refuses characters XML 1.0 does not allow, and keeps a tab and a character outside the BMP', () => {
+    expect(() => parseXml('<tv>\u000B</tv>')).toThrow('a character XML 1.0 does not allow');
+    expect(() => parseXml('<tv a="\u001B"></tv>')).toThrow('a character XML 1.0 does not allow');
+    expect(() => parseXml('<tv>\uD800</tv>')).toThrow('a character XML 1.0 does not allow');
+    expect(() => parseXml('<tv>\uDC00x</tv>')).toThrow('a character XML 1.0 does not allow');
+    expect(parseXml('<tv>\t\u{1F4FA}</tv>').text).toBe('\t\u{1F4FA}');
+  });
+
+  it('refuses characters XML 1.0 does not allow, and keeps a tab and a character outside the BMP', () => {
+    expect(() => parseXml('<tv>\u000B</tv>')).toThrow('a character XML 1.0 does not allow');
+    expect(() => parseXml('<tv a="\u001B"></tv>')).toThrow('a character XML 1.0 does not allow');
+    expect(() => parseXml('<tv>\uD800</tv>')).toThrow('a character XML 1.0 does not allow');
+    expect(() => parseXml('<tv>\uDC00x</tv>')).toThrow('a character XML 1.0 does not allow');
+    expect(parseXml('<tv>\t\u{1F4FA}</tv>').text).toBe('\t\u{1F4FA}');
+  });
 });

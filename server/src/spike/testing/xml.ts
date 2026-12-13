@@ -21,8 +21,17 @@ function decode(raw: string): string {
   });
 }
 
+// Characters XML 1.0 forbids even when escaped: C0 controls other than tab, line feed and carriage return, U+FFFE,
+// U+FFFF, and surrogates that aren't part of a pair. An XML reader refuses a document holding one.
+// eslint-disable-next-line no-control-regex
+const NOT_XML_CHARACTER = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 /** The document's root element; throws if the text is not well-formed XML. */
 export function parseXml(text: string): XmlElement {
+  if (NOT_XML_CHARACTER.test(text) || LONE_SURROGATE.test(text)) {
+    throw new Error('a character XML 1.0 does not allow');
+  }
   let rest = text.replace(/^<\?xml[^?]*\?>/, '');
   const root: XmlElement = { name: '#document', attributes: {}, children: [], text: '' };
   const stack: XmlElement[] = [root];
