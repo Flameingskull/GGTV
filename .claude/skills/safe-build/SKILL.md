@@ -24,6 +24,11 @@ their briefs, and every step. This file says what `/safe-build` changes, and its
 
 ## Budget rules (what makes this different from `/new-build`)
 
+- **The live figure is the budget (owner, 2026-12-13).** `.claude/scripts/usage-check.ps1` reads the five-hour
+  and seven-day usage. Read it at the choice, at every stage checkpoint, and before every Claude job (`build-core`,
+  "Rules for every job"). Size the whole build to finish (push and close-out) within one five-hour window, ending at a
+  checkpoint before the limit, never at it (`build-core`, "One window").
+  0.1.2 ran into the limit three times by launching Opus auditors and fix jobs without reading it.
 - **Use the real figures.** Before sizing, read the last builds' reports in `nimbalyst-local/usage/` (written by
   `build-usage.py`): what a Design, a Review and a gate actually cost, per item of that size. Until this project has
   reports of its own, the owner's earlier project measured 21–33M weighted per build, with the two auditors about 5M:
@@ -60,6 +65,10 @@ their briefs, and every step. This file says what `/safe-build` changes, and its
 - **One push to `main`.** Stages are committed locally and pushed only to the check branch. One push is one release.
 - **A pause over an hour resumes in a fresh session** (`/clear`, then `/safe-build resume`). At a stage checkpoint
   with no pause, carry on in the same session.
+- **Stop at a checkpoint, never at the limit (owner, 2026-12-13).** When the live figure says the next Claude job
+  can't finish, stop there: write `state.md` with the exact next job, and leave the coder working through what is
+  queued. Park it (`park.ps1`, `build-core` "Parking the coder") only if the owner asks or it must not run on alone;
+  unload the model only when parking for the owner or when nothing is left queued.
 
 ## Steps
 

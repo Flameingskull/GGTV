@@ -98,3 +98,9 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 - 2026-12-02: never write "then a final newline" in "Done when". The coder can't check it (no `wc`, bash refused
   in its PowerShell shell), so it repeats no-op edits until the 10-minute stop with no report (13-49, 13-66, 13-67).
   Give the line count only; a formatting pass adds missing final newlines.
+
+- 0.1.2 gate (2026-12-13): when a chain of orders leaves a file briefly unfinished (a constant removed before the
+  function that uses it is replaced; an interface field added before the request body sends it), the coder "fixes"
+  it by doing the next order's change, then stops on "lines unchanged: no". Every order in such a chain gets the Don't
+  line: "If your change leaves the file unfinished (an unused import, a name not yet defined, code that won't compile),
+  leave it: a later order in this run finishes it." Better still, order the chain so each step compiles.

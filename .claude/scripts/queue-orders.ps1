@@ -16,10 +16,13 @@
                    work before it: give -After whenever it does. If <id> stopped, this job is held (it stays queued
                    and never runs on top of the stopped work), while jobs that don't depend on it carry on.
     -Status        show the worker, the jobs queued and running, and the last jobs done.
+    -Resume        after park.ps1: clear the park flag and start the worker on what is still queued.
+  Queueing a job also clears the park flag (owner, 2026-12-13): new work means the coder is wanted again.
 
-  Exit codes: run-orders.ps1's own (0 clean, 1 an item stopped, 3 no model, 4 nothing to run); 5 the job was
-  interrupted (check the last order's patch before queueing again); 6 still running when the wait ran out (wait again
-  with -WaitFor); 7 the worker couldn't be started; 9 the job is held (its -After job stopped).
+  Exit codes: run-orders.ps1's own (0 clean, 1 an item stopped, 3 no model, 4 nothing to run, 8 parked: the rest is
+  queued as the job "continued" names); 5 the job was interrupted (check the last order's patch before queueing
+  again); 6 still running when the wait ran out (wait again with -WaitFor); 7 the worker couldn't be started; 9 the
+  job is held (its -After job stopped); 10 the coder is parked, so the job waits (-Resume to go on).
 
 .EXAMPLE
   pwsh -NoProfile -File .claude/scripts/queue-orders.ps1 -Dir nimbalyst-local/work-orders/<version> -Item 13 -Wait
@@ -41,6 +44,7 @@ param(
     [switch] $Wait,
     [string] $WaitFor,
     [switch] $Status,
+    [switch] $Resume,
     [int] $WaitMinutes = 110
 )
 
@@ -51,6 +55,27 @@ Set-Location -LiteralPath $repo
 $queueDir = Join-Path $repo 'nimbalyst-local\coder-queue'
 New-Item -ItemType Directory $queueDir -Force | Out-Null
 $pidFile = Join-Path $queueDir 'worker.pid'
+$parkFlag = Join-Path $queueDir 'park.flag'
+
+function Clear-Park([string] $why) {
+    if (-not (Test-Path -LiteralPath $parkFlag)) { return }
+    Remove-Item -LiteralPath $parkFlag -Force
+    $parkedMd = Join-Path $repo 'nimbalyst-local\parked.md'
+    if (Test-Path -LiteralPath $parkedMd) { Add-Content -LiteralPath $parkedMd "`n- Unparked $(Get-Date -Format 'yyyy-MM-dd HH:mm'): $why." }
+    Write-Output "QUEUE-ORDERS: park flag cleared ($why)."
+}
+
+# A job's result, following parked jobs to the job that carries their rest: $null while not finished.
+function Get-Outcome([string] $id) {
+    for ($i = 0; $i -lt 20; $i++) {
+        $donePath = Join-Path $queueDir "$id.done.json"
+        if (-not (Test-Path -LiteralPath $donePath)) { return $null }
+        $done = Get-Content -LiteralPath $donePath -Raw | ConvertFrom-Json
+        if ([int]$done.exit -eq 8 -and $done.continued) { $id = $done.continued; continue }
+        return $done
+    }
+    $null
+}
 
 function Get-WorkerPid {
     if (-not (Test-Path -LiteralPath $pidFile)) { return $null }
@@ -77,6 +102,7 @@ function Start-Worker {
 function Show-Done([string] $id) {
     $done = Get-Content -LiteralPath (Join-Path $queueDir "$id.done.json") -Raw | ConvertFrom-Json
     Write-Output "QUEUE-ORDERS: $id finished $($done.finished), exit $($done.exit) ($($done.note))."
+    if ($done.continued) { Write-Output "QUEUE-ORDERS: the rest is job $($done.continued); wait on it with -WaitFor $($done.continued)." }
     # run-orders.ps1's own summary: its last lines.
     @($done.output) | Where-Object { $_ } | Select-Object -Last 15 | ForEach-Object { Write-Output $_ }
     exit [int]$done.exit
@@ -88,16 +114,17 @@ function Wait-QueuedJob([string] $id) {
     while (-not (Test-Path -LiteralPath $donePath)) {
         $known = @(Get-ChildItem -LiteralPath $queueDir -Filter "$id.*").Count -gt 0
         if (-not $known) { Write-Output "QUEUE-ORDERS: no job $id."; exit 4 }
-        # A queued job with no worker (it stopped after exit 3, or was never started): start one.
+        # A queued job with no worker (it stopped after exit 3, or was never started): start one, unless parked.
         if (-not (Get-WorkerPid) -and (Test-Path -LiteralPath (Join-Path $queueDir "$id.queue.json"))) {
+            if (Test-Path -LiteralPath $parkFlag) { Write-Output "QUEUE-ORDERS: the coder is parked; $id waits. Go on with -Resume."; exit 10 }
             if (-not (Start-Worker)) { Write-Output 'QUEUE-ORDERS: the worker could not be started.'; exit 7 }
         }
         # Held: it waits for a job that stopped, so it won't run until it is queued again.
         $queuedPath = Join-Path $queueDir "$id.queue.json"
         if (Test-Path -LiteralPath $queuedPath) {
             $job = Get-Content -LiteralPath $queuedPath -Raw | ConvertFrom-Json
-            $prereq = if ($job.after) { Join-Path $queueDir "$($job.after).done.json" } else { $null }
-            if ($prereq -and (Test-Path -LiteralPath $prereq) -and [int]((Get-Content -LiteralPath $prereq -Raw | ConvertFrom-Json).exit) -ne 0) {
+            $prereq = if ($job.after) { Get-Outcome $job.after } else { $null }
+            if ($prereq -and [int]$prereq.exit -ne 0) {
                 Write-Output "QUEUE-ORDERS: $id is held: it runs after $($job.after), which stopped. Fix that, then queue this work again."
                 exit 9
             }
@@ -114,6 +141,7 @@ function Wait-QueuedJob([string] $id) {
 if ($Status) {
     $workerPid = Get-WorkerPid
     Write-Output "Worker: $(if ($workerPid) { "running, pid $workerPid" } else { 'not running' })"
+    if (Test-Path -LiteralPath $parkFlag) { Write-Output "Parked: $("$(Get-Content -LiteralPath $parkFlag -Raw)".Trim()) (nimbalyst-local/parked.md; -Resume to go on)" }
     foreach ($kind in 'running', 'queue') {
         Get-ChildItem -LiteralPath $queueDir -Filter "*.$kind.json" | Sort-Object Name |
             ForEach-Object { Write-Output "$($kind -replace 'queue', 'queued'): $($_.Name -replace "\.$kind\.json$", '')" }
@@ -122,6 +150,15 @@ if ($Status) {
         $d = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
         Write-Output "done: $($d.id), exit $($d.exit) ($($d.note)), $($d.finished)"
     }
+    exit 0
+}
+
+if ($Resume) {
+    Clear-Park 'resumed with -Resume'
+    $queued = @(Get-ChildItem -LiteralPath $queueDir -Filter '*.queue.json').Count
+    if ($queued -eq 0) { Write-Output 'QUEUE-ORDERS: nothing queued; the worker starts when work is queued.'; exit 0 }
+    if (-not (Start-Worker)) { Write-Output 'QUEUE-ORDERS: the worker could not be started.'; exit 7 }
+    Write-Output "QUEUE-ORDERS: $queued job(s) queued; worker pid $(Get-WorkerPid)."
     exit 0
 }
 
@@ -146,6 +183,7 @@ $id = "$(Get-Date -Format 'yyyyMMdd-HHmmss')-$Name"
 while (@(Get-ChildItem -LiteralPath $queueDir -Filter "$id.*").Count -gt 0) { Start-Sleep -Seconds 1; $id = "$(Get-Date -Format 'yyyyMMdd-HHmmss')-$Name" }
 [ordered]@{ args = $jobArgs; after = $After; queued = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') } | ConvertTo-Json -Depth 3 |
     Set-Content -LiteralPath (Join-Path $queueDir "$id.queue.json")
+Clear-Park "work queued: $id"
 $ahead = @(Get-ChildItem -LiteralPath $queueDir -Filter '*.queue.json').Count - 1 + @(Get-ChildItem -LiteralPath $queueDir -Filter '*.running.json').Count
 if (-not (Start-Worker)) { Write-Output "QUEUE-ORDERS: queued $id, but the worker could not be started."; exit 7 }
 Write-Output "QUEUE-ORDERS: queued $id ($ahead job(s) ahead of it). Worker pid $(Get-WorkerPid)."

@@ -19,7 +19,13 @@
   Writes <item>.run.md beside the orders: one line per order, each coder report without its transcript, and the
   patches to review. Prints at most about 15 lines.
 
-  Exit codes: 0 every order ran clean; 1 an item stopped; 3 no usable model (ask the owner); 4 nothing to run.
+  Parking (owner, 2026-12-13): before each order it checks nimbalyst-local/coder-queue/park.flag (set by
+  park.ps1). If the flag is there, no further order starts: the orders not yet run are marked "not run (parked)" and
+  written back as a new queued job, <job id>-p (a -Queue file beside the orders), so nothing is lost and they run
+  first when work resumes. The order already running is never cut off.
+
+  Exit codes: 0 every order ran clean; 1 an item stopped; 3 no usable model (ask the owner); 4 nothing to run;
+  8 parked (the rest is queued again; an item that stopped before the park still gives 1).
 
 .EXAMPLE
   pwsh -NoProfile -File .claude/scripts/run-orders.ps1 -Dir nimbalyst-local/work-orders/0.1.12 -Item 381
@@ -109,6 +115,9 @@ $stoppedFiles = @{}      # file -> the stopped item that listed it
 $summary = @()
 $exitCode = 0
 $noModel = $false
+$parkFlag = Join-Path $repo 'nimbalyst-local\coder-queue\park.flag'
+$parked = $false
+$parkedOrders = [System.Collections.Generic.List[object]]::new()   # orders written back when parked: item, path
 
 try {
     # Not $item: that is the -Item parameter (names ignore case), and it is typed as a string.
@@ -122,11 +131,24 @@ try {
             $exitCode = 1
             continue
         }
+        if (-not $parked -and (Test-Path -LiteralPath $parkFlag)) { $parked = $true }
+        if ($parked) {
+            # Not started: its run.md (from an earlier run) is left as it is.
+            $unit.Orders | ForEach-Object { $parkedOrders.Add([pscustomobject]@{ Item = $unit.Name; Path = $_ }) }
+            $summary += "$($unit.Name): PARKED before it started; its $($unit.Orders.Count) orders are queued again."
+            continue
+        }
         $run = @("# Run: item $($unit.Name)", '', "$(Get-Date -Format 'yyyy-MM-dd HH:mm'). Orders in the order they ran. Review each against its own patch.", '')
         $ran = 0; $stopReason = $null; $patches = @()
         foreach ($order in $unit.Orders) {
             $orderName = [IO.Path]::GetFileNameWithoutExtension($order)
             if ($stopReason) { $run += "- ``$orderName``: not run (the item stopped)"; continue }
+            if (-not $parked -and (Test-Path -LiteralPath $parkFlag)) { $parked = $true }
+            if ($parked) {
+                $run += "- ``$orderName``: not run (parked)"
+                $parkedOrders.Add([pscustomobject]@{ Item = $unit.Name; Path = $order })
+                continue
+            }
             if (-not (Test-Path -LiteralPath $order)) { $stopReason = "$orderName is missing"; $run += "- ``$orderName``: MISSING"; continue }
             $orderPath = (Resolve-Path -LiteralPath $order).Path
             $orderDir = Split-Path $orderPath
@@ -232,6 +254,8 @@ try {
             $exitCode = 1
             $itemFiles | ForEach-Object { $stoppedFiles[$_] = $unit.Name }
             $summary += "$($unit.Name): STOPPED at $stopReason. $ran of $($unit.Orders.Count) orders ran; $($patches.Count) patches saved. $runShown"
+        } elseif ($parked) {
+            $summary += "$($unit.Name): PARKED after $ran of $($unit.Orders.Count) orders, all clean; the rest are queued again. $runShown"
         } else {
             $summary += "$($unit.Name): clean, $ran of $($unit.Orders.Count) orders, $($patches.Count) patches. $runShown"
         }
@@ -240,8 +264,37 @@ try {
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+if ($parkedOrders.Count -gt 0) {
+    # Write the orders not run back as a job of their own. The worker sets CODER_JOB_ID; its "-p" id sorts straight
+    # after this job, ahead of anything queued later, and the worker records it as this job's continuation, so a job
+    # queued -After this one waits for it instead of being held.
+    $jobId = if ($env:CODER_JOB_ID) { $env:CODER_JOB_ID } else { "$(Get-Date -Format 'yyyyMMdd-HHmmss')-parked" }
+    $restId = "$jobId-p"
+    $firstOrder = (Resolve-Path -LiteralPath $parkedOrders[0].Path -ErrorAction SilentlyContinue)?.Path
+    $queueFileDir = if ($firstOrder) { Split-Path $firstOrder } else { $outDir }
+    $queueFile = Join-Path $queueFileDir "parked-$restId.queue"
+    $lines = @("# Orders not run because the coder was parked, $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Job $restId.")
+    $last = $null
+    foreach ($p in $parkedOrders) {
+        if ($p.Item -ne $last) { $lines += "# item $($p.Item)"; $last = $p.Item }
+        $abs = (Resolve-Path -LiteralPath $p.Path -ErrorAction SilentlyContinue)?.Path
+        $lines += if ($abs) { [IO.Path]::GetRelativePath($repo, $abs) -replace '\\', '/' } else { $p.Path }
+    }
+    Set-Content -LiteralPath $queueFile $lines
+    $restArgs = [ordered]@{ Queue = ([IO.Path]::GetRelativePath($repo, $queueFile) -replace '\\', '/') }
+    foreach ($name in 'Model', 'Variant', 'TimeoutMinutes') {
+        if ($PSBoundParameters.ContainsKey($name)) { $restArgs[$name] = $PSBoundParameters[$name] }
+    }
+    $queueDir = Split-Path $parkFlag
+    New-Item -ItemType Directory $queueDir -Force | Out-Null
+    [ordered]@{ args = $restArgs; after = $null; queued = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); parkedFrom = $jobId } |
+        ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $queueDir "$restId.queue.json")
+    $summary += "PARKED: $($parkedOrders.Count) order(s) not run, queued again as job $restId."
+    if ($exitCode -eq 0) { $exitCode = 8 }
+}
+
 if ($noModel) { $exitCode = 3 }
-$verdict = switch ($exitCode) { 0 { 'ALL CLEAN' } 3 { 'NO MODEL: ask the owner' } default { 'STOPPED' } }
+$verdict = switch ($exitCode) { 0 { 'ALL CLEAN' } 3 { 'NO MODEL: ask the owner' } 8 { 'PARKED' } default { 'STOPPED' } }
 Write-Output "RUN-ORDERS: $verdict. $($items.Count) item(s)."
 $summary | Select-Object -First 12 | ForEach-Object { Write-Output "  $_" }
 if ($summary.Count -gt 12) { Write-Output "  ... and $($summary.Count - 12) more (see each <item>.run.md)" }

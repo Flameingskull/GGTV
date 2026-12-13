@@ -19,6 +19,10 @@
   - A job left as .running.json by a worker that died is never re-run blind (orders could be applied twice): it is
     marked done with exit 5, "interrupted", for the build to check that order's patch before queueing again.
   - With nothing queued for -IdleMinutes, the worker ends. queue-orders.ps1 starts a new one when it's needed.
+  - Parking (owner, 2026-12-13): while nimbalyst-local/coder-queue/park.flag exists (park.ps1 sets it) the worker
+    starts no job and ends; run-orders.ps1 stops before its next order and exits 8, having queued the orders it
+    didn't run as job <id>-p. That is a clean stop: <id>.done.json names <id>-p as "continued", and a job queued
+    -After <id> waits for <id>-p instead of being held. queue-orders.ps1 clears the flag when work is queued again.
 
   Nothing here writes or changes code: run-orders.ps1 and local-coder.ps1 do exactly what they do when run by hand.
   Its own log is nimbalyst-local/coder-queue/worker.log.
@@ -66,13 +70,27 @@ $allowed = @('Dir', 'Item', 'Orders', 'Queue', 'Model', 'Variant', 'TimeoutMinut
 $empty = Join-Path $queueDir 'empty.txt'
 Set-Content -LiteralPath $empty '' -NoNewline
 
-function Write-Done([string] $id, [int] $code, [string] $started, [string] $note) {
+$parkFlag = Join-Path $queueDir 'park.flag'
+
+function Write-Done([string] $id, [int] $code, [string] $started, [string] $note, [string] $continued) {
     $outPath = Join-Path $queueDir "$id.out"
     $tail = @(Get-Content -LiteralPath $outPath -Tail 20 -ErrorAction SilentlyContinue)
     [ordered]@{
         id = $id; exit = $code; started = $started; finished = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-        note = $note; output = $tail
+        note = $note; continued = $continued; output = $tail
     } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $queueDir "$id.done.json")
+}
+
+# A prerequisite's result, following parked jobs to the job that carries their rest: $null while not finished.
+function Get-Outcome([string] $id) {
+    for ($i = 0; $i -lt 20; $i++) {
+        $donePath = Join-Path $queueDir "$id.done.json"
+        if (-not (Test-Path -LiteralPath $donePath)) { return $null }
+        $done = Get-Content -LiteralPath $donePath -Raw | ConvertFrom-Json
+        if ([int]$done.exit -eq 8 -and $done.continued) { $id = $done.continued; continue }
+        return $done
+    }
+    $null
 }
 
 # The oldest queued job that may run now. A job queued with -After <id> runs only once that job has finished with
@@ -83,9 +101,8 @@ function Get-NextJob {
     foreach ($file in @(Get-ChildItem -LiteralPath $queueDir -Filter '*.queue.json' | Sort-Object Name)) {
         try { $job = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json } catch { return $file }
         if (-not $job.after) { return $file }
-        $donePath = Join-Path $queueDir "$($job.after).done.json"
-        if (-not (Test-Path -LiteralPath $donePath)) { continue }   # its prerequisite hasn't finished yet
-        $done = Get-Content -LiteralPath $donePath -Raw | ConvertFrom-Json
+        $done = Get-Outcome $job.after
+        if (-not $done) { continue }   # its prerequisite (or the rest of a parked one) hasn't finished yet
         if ([int]$done.exit -eq 0) { return $file }
         if (-not $script:heldLogged.ContainsKey($file.Name)) {
             Write-Log "$($file.Name -replace '\.queue\.json$', '') held: $($job.after) finished with exit $($done.exit)"
@@ -107,6 +124,7 @@ $idleSince = Get-Date
 try {
     while ($true) {
         if ("$(Get-Content -LiteralPath $pidFile -Raw -ErrorAction SilentlyContinue)".Trim() -ne "$PID") { Write-Log 'another worker took over; stopping'; break }
+        if (Test-Path -LiteralPath $parkFlag) { Write-Log 'parked (park.flag); stopping'; break }
         $next = Get-NextJob
         if (-not $next) {
             if (((Get-Date) - $idleSince).TotalMinutes -ge $IdleMinutes) { Write-Log "nothing queued for $IdleMinutes min; stopping"; break }
@@ -139,6 +157,7 @@ try {
 
         Write-Log "$id started"
         $outPath = Join-Path $queueDir "$id.out"
+        $env:CODER_JOB_ID = $id   # run-orders.ps1 names a parked job's rest after it
         $proc = Start-Process -FilePath $pwsh -NoNewWindow -PassThru -ArgumentList $argList -WorkingDirectory $repo `
             -RedirectStandardInput $empty -RedirectStandardOutput $outPath -RedirectStandardError "$outPath.err"
         $null = $proc.Handle
@@ -147,8 +166,19 @@ try {
         $errText = Get-Content -LiteralPath "$outPath.err" -Raw -ErrorAction SilentlyContinue
         if ($errText) { Add-Content -LiteralPath $outPath "`n--- stderr ---`n$errText" }
         Remove-Item -LiteralPath "$outPath.err" -ErrorAction SilentlyContinue
-        $note = switch ($code) { 0 { 'every order ran clean' } 1 { 'an item stopped' } 3 { 'no usable model: the worker stopped' } 4 { 'nothing to run' } default { "run-orders.ps1 exit $code" } }
-        Write-Done $id $code $started $note
+        $continued = if (Test-Path -LiteralPath (Join-Path $queueDir "$id-p.queue.json")) { "$id-p" } else { $null }
+        $note = switch ($code) {
+            0 { 'every order ran clean' } 1 { 'an item stopped' } 3 { 'no usable model: the worker stopped' } 4 { 'nothing to run' }
+            8 { "parked: the orders not run are queued as $continued" }
+            default { "run-orders.ps1 exit $code" }
+        }
+        if ($code -ne 8) { $continued = $null }
+        Write-Done $id $code $started $note $continued
+        # A stop must not sit unseen (owner, 2026-12-13): /continue and the build's wakeup session read this first.
+        if ($code -eq 1 -or $code -eq 3) {
+            @{ id = $id; exit = $code; at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); note = $note } |
+                ConvertTo-Json | Set-Content -LiteralPath (Join-Path $queueDir 'stopped.flag')
+        }
         Move-Item -LiteralPath $running (Join-Path $queueDir "$id.ran.json") -Force
         Write-Log "$id finished, exit $code"
         $idleSince = Get-Date

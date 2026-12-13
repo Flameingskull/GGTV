@@ -17,8 +17,22 @@ a pause of more than an hour the old session's cache is gone, so every call re-p
 (`build-core`, "The build folder and its state"). Follow `CLAUDE.md` and `.claude/skills/build-core/SKILL.md`
 throughout; this file only adds the checks a long pause needs.
 
+## 0. Check the date and the session first (owner, 2026-12-13)
+
+- Compare today's date and time with the last time in `state.md`. Days may have passed: the PC may have restarted
+  (the worker and the model server die with it), the model server may have updated, and GitHub may have moved.
+- **If this session has been idle for more than an hour, don't continue in it.** Its cache is gone, so every call
+  re-reads the whole conversation at full price. Write the resume point into `state.md` and tell the owner to run
+  `/clear`, then `/continue`. Only a fresh session carries on.
+- Run `.claude/scripts/usage-check.ps1` and size what's left of the build to the live figure (safe-build, "Budget
+  rules"), before launching anything.
+
 ## 1. Find the build
 
+- **One window (owner, 2026-12-13).** If `state.md` opens with an owner HALT, stop and report it. Resume only the
+  planned remainder the build's plan in `state.md` still holds; never add work to it. A build past its plan or its
+  cap goes to close-out (ship what passed the gate or nothing, file the rest as issues) (`build-core`, "One window").
+  If `nimbalyst-local/coder-queue/stopped.flag` exists, handle that stop first, then delete the flag.
 - The newest folder in `nimbalyst-local/work-orders/` whose `state.md` isn't finished (its "Next step" isn't step 11
   done). No unfinished `state.md`: say so, and stop. Don't start a new build: the owner
   chooses one with `/new-build`, `/safe-build` or `/slice-build`.
@@ -32,6 +46,10 @@ throughout; this file only adds the checks a long pause needs.
 
 Always, however short the pause seemed. Updates during the wait are the norm, not the exception.
 
+- **Parked?** If `nimbalyst-local/coder-queue/park.flag` exists, read `nimbalyst-local/parked.md`. If it says the
+  model was unloaded, start it first (`nimbalyst-local/llama-direct/start.ps1`; Studio must not have it loaded too).
+  Run the preflight below, then `queue-orders.ps1 -Resume`: the parked job's rest (`<id>-p`) runs first, then the
+  jobs queued after it.
 - `pwsh -NoProfile -File .claude/scripts/coder-preflight.ps1`.
 - `GPU OK`: carry on. `NO MODEL`: ask the owner. `ON CPU`: follow `.claude/skills/local-coder/preflight.md`, "Not
   on the GPU". Two ways it has failed after an update (both in `nimbalyst-local/coder-gpu.md`):
@@ -54,7 +72,7 @@ Check each one's file in the build folder, never what the old session believed:
 | Was running | Check | If it's missing or partial |
 | --- | --- | --- |
 | A Triage, Design, Review or Fix job | its file (`triage-*.md`, `<N>.design.md` and its orders, `<N>.review.md`, gate fix orders) is there and complete (every heading filled, every order its "Done when") | Launch it again as a **fresh** job from its brief in `build-core`, saying that a first attempt was cut off and to write its files as it goes. Never wake the old agent with `SendMessage`: its cache is long gone. Keep what a partial job left only if it's complete in itself |
-| The coder worker's jobs | `queue-orders.ps1 -Status`: the worker, jobs queued and running, and each finished job (`<id>.done.json`). The worker isn't owned by any Claude session, so the limit doesn't stop it: queued work has usually finished. Then `<item>.run.md`, each order's `.patch` and `.result.md` | Finished: go on to its Review job (`-WaitFor <id>` prints the summary). Still running: wait with `-WaitFor <id>` in the background. Exit 5 (interrupted mid-order, e.g. the PC restarted): look at that order's patch and the working tree before queueing it again, as after an exit 2. Queued with no worker: `-WaitFor` starts one |
+| The coder worker's jobs | `queue-orders.ps1 -Status`: the worker, jobs queued and running, and each finished job (`<id>.done.json`). The worker isn't owned by any Claude session, so the limit doesn't stop it: queued work has usually finished. Then `<item>.run.md`, each order's `.patch` and `.result.md` | Finished: go on to its Review job (`-WaitFor <id>` prints the summary). Still running: wait with `-WaitFor <id>` in the background. Exit 5 (interrupted mid-order, e.g. the PC restarted): look at that order's patch and the working tree before queueing it again, as after an exit 2. Queued with no worker: `-WaitFor` starts one. Exit 8 (parked): nothing was cut off; its rest is job `<id>-p` (`-Resume`, step 2) |
 | A gate (`build-audit`) | its `gate/` findings files and the ledger rows | Missing auditors are launched fresh from the pack, the same auditors and brief. Still one gate: a gate redone because it was cut off isn't a second audit |
 | A Clerk job | its worklist's checkboxes, and whether `backlog.py --stamp` was recorded | Launch the Clerk again on the same worklist; it skips lines already done |
 | A CI watch (`watch-ci.ps1`) | `gh run list` for the check branch or `main`, and the `ci-logs` branch | Read the run's result instead of watching again; a red run is handled as `build-core` step 8 or 9 says |

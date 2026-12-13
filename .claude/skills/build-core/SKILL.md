@@ -52,12 +52,19 @@ at triage, at the choice of items, in every brief and in the review.
   the app doesn't meet yet is filed as an issue (rule 5) and goes into the roadmap. Never publish an empty release.
 - **Done means green.** Nothing is written into the roadmap, the release notes, a tracker item or `state.md` as shipped
   before its release run has passed.
-- **Claude's usage limits never stop the coder (owner, 2026-11-27).** Orders go to the **coder worker**
-  (`queue-orders.ps1`, which starts `coder-worker.ps1` in a process no Claude session owns), never to a background
-  task of the session: a usage limit, a restart or a closed session doesn't stop them. And work is **queued ahead**:
-  every chosen item is designed as early as its dependencies allow, and its orders are queued the moment they're
-  written, without waiting for an earlier item's review or gate. So when a limit pauses Claude, the coder still has
-  everything designed so far to work through; reviews and gates catch up after the reset.
+- **One window (owner, 2026-12-13; replaces "limits never stop the coder").** A build is planned at triage to reach
+  push and close-out within **one five-hour window**, at the live usage figure: choose only what fits, with each
+  Claude job's expected cost written in `state.md`, and the usage figure recorded before and after every job. A design
+  job of more than about 15 orders is split. The coder is **for unattended coding**: orders go to the coder worker
+  (`queue-orders.ps1`, a process no Claude session owns), which keeps working through usage limits, a closed session
+  or a restart. Claude, as the harness, keeps it inside the plan: it queues only the orders the build's plan
+  contains, never open-ended work, so the coder can't carry a build past its plan; when the queue is done the coder
+  parks and the model unloads. If the build reaches its cap unfinished, it does **not** roll on: it ships what passed
+  the gate (or nothing), files everything else as issues (rule 8), and closes. Self-resume after a limit
+  (`/continue`) picks up the planned remainder of a build, never extends one. **Unattended means supervised by
+  plan:** when the session pauses while the coder works, it schedules a wakeup for when the queue should finish
+  (within the budget), and that session reads `coder-queue/stopped.flag` (written by the worker when a job stops)
+  first. After a reboot the "Coder autostart" logon task (`coder-autostart.ps1`) restarts queued work unless parked.
 - **What may change while the coder works.** `local-coder.ps1` treats any file that changes during a run, other than
   the order's own, as the coder straying: it puts the file back, deletes a new one, and fails the order. The
   exception is every path `opencode.json` already refuses the coder (`docs/`, `.claude/`, `CLAUDE.md`, `README.md`,
@@ -95,7 +102,19 @@ so nothing is lost to a usage limit, a crash or a re-read, and no job depends on
 | `gate/` | `gate-pack.ps1`, Gate and Fix jobs | The pack, patches, findings, fix orders |
 | `clerk-closeout.md` | main session | The tracker changes to make after the release |
 
-**`state.md`** is rewritten at every checkpoint the command names. A build that stops for any reason carries on from it.
+**`state.md`** is rewritten at every step boundary (owner, 2026-12-13): each job launched or returned, each worker job
+queued or finished, each commit, and every checkpoint the command names, never only at the end. This machine isn't
+dedicated to dev work, so a build can end at any moment (a usage limit, the owner needing the PC, a restart), and the
+next `resume` or `/continue` must pick it up from `state.md` without guessing. A build that stops for any reason
+carries on from it.
+
+**Parking the coder (owner, 2026-12-13).** `.claude/scripts/park.ps1 -Reason "<why>"` stops the coder cleanly: the
+order running finishes, the orders not yet run are queued again as job `<id>-p` (it runs first when work resumes,
+and jobs queued `-After <id>` wait for it), and `nimbalyst-local/parked.md` records the queue and the model. Park at
+a checkpoint before Claude's limit when the coder must stop too, or when the owner asks. `-Unload` also stops the
+model server: only when parking for the owner (they need the machine) or when nothing is left queued, never as a
+routine step; it leaves the model loaded while another project's coder runs. Queueing work, or
+`queue-orders.ps1 -Resume`, clears the park.
 
 ```markdown
 # Build state: <version>
@@ -147,6 +166,10 @@ writes its file as it goes, so a limit loses at most the one job running.
 
 Rules for every job:
 
+- **Check the live usage before launching it (owner, 2026-12-13).** `pwsh -NoProfile -File
+  .claude/scripts/usage-check.ps1 -MaxPercent <100 - the job's cost - the reserve>`. Exit 4 (or 2): don't launch.
+  Write `state.md` with the exact next job and its brief, say the reset time, and stop. Never launch a job that the
+  figure says can't finish: a job cut off by a limit is paid for twice. Estimates never replace the live figure.
 - **Its description starts with the job's name** ("Design #381: sheets keep text through rotation"), so
   `build-usage.py` can total usage by job.
 - **It returns at most 12 lines plus file paths.** Detail goes in its file. The main session never reads a manager's
