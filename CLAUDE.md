@@ -277,6 +277,10 @@ success/failure), `errors.txt` and `build-tail.log`.
 
 ## Don't
 
+- **Never ignore, reinterpret or defer an explicit owner command, and never act beyond the commanded task and this
+  project** (owner, 2026-12-13 16:03, final warning): no scheduled tasks, startup items, services or system changes
+  outside the project; nothing uncommanded. Anything outside those bounds is asked first. Same rule in FitLens.
+
 - Don't commit a key, keystore, password, token or any other secret.
 - Don't change or delete the release secrets, or `BUILD_OFFSET`.
 - Pull requests from forks get a check build only. They never get secrets and never publish.
