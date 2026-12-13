@@ -64,7 +64,7 @@ at triage, at the choice of items, in every brief and in the review.
   (`/continue`) picks up the planned remainder of a build, never extends one. **Unattended means supervised by
   plan:** when the session pauses while the coder works, it schedules a wakeup for when the queue should finish
   (within the budget), and that session reads `coder-queue/stopped.flag` (written by the worker when a job stops)
-  first. After a reboot the "Coder autostart" logon task (`coder-autostart.ps1`) restarts queued work unless parked.
+  first.
 - **What may change while the coder works.** `local-coder.ps1` treats any file that changes during a run, other than
   the order's own, as the coder straying: it puts the file back, deletes a new one, and fails the order. The
   exception is every path `opencode.json` already refuses the coder (`docs/`, `.claude/`, `CLAUDE.md`, `README.md`,
