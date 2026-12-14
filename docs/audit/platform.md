@@ -2,8 +2,10 @@
 
 > No full audit yet: rows from build gates only.
 > Build gate 0.1.1: 23 functions checked.
+> Build gate 0.1.2: 6 functions checked.
 > Audited 2026-11-27 against 0.1.1. Files read in full: 13 of 13 (build gate scope).
-> Results: 15 Proved, 4 Read OK, 1 Fails, 2 Gap, 1 Not checked.
+> Audited 2026-12-06 against 0.1.2 (gate): app.ts, config.ts, index.ts and tooling/format.test.ts read in full.
+> Results: 19 Proved, 5 Read OK, 2 Fails, 2 Gap, 1 Not checked.
 
 ## Files
 
@@ -22,6 +24,7 @@
 | server/src/release/compose.ts | Yes |
 | server/src/release/compose.test.ts | Yes |
 | server/src/release/write-compose.ts | Yes |
+| server/src/tooling/format.test.ts | Yes |
 
 ## Functions
 
@@ -50,3 +53,9 @@
 | Write the release's docker-compose.yml | The file is written and Compose accepts it before main is pushed | server/src/release/write-compose.ts:6 | Gap | Runs only in ci-build.sh release mode, after the push. The PR check never writes or validates it, and check mode's 0.0.0-dev is refused by composeFile. Gate 0.1.1 F2 | #12 (fix round in 0.1.1's gate) |
 | write-compose usage error | Usage line and exit 2 when an argument is missing | server/src/release/write-compose.ts:7 | Read OK | No test | |
 | The compose file beside a real Jellyfin | `docker compose up` works on the owner's host | server/src/release/compose.ts:23-28 | Not checked | Needs the owner's host: the external network, bind-mount ownership and GHCR login. A live check would settle it | |
+| Spike URLs registered only when the spike is given | /spike/* exist with options.spike, 404 without | server/src/app.ts:68-70 | Proved | spike/routes.test.ts:80 (off, 404), spike/routes.test.ts:89 onwards (on) | |
+| Config reads the spike settings | spike is null unless GGTV_SPIKE=1, else the parsed settings | server/src/config.ts:26 | Proved | spike/config.test.ts:18 (`loadConfig({}).spike` null), spike/config.test.ts:25 (`loadConfig(FULL).spike.startSeconds` 90) | |
+| Start with the spike on | The spike gets its config and a real Jellyfin client; a warning names it and what is missing, never the key | server/src/index.ts:20-25 | Read OK | Problems hold only setting names (spike/config.ts:34-40). No test drives index.ts | |
+| Formatter settings | Root .prettierrc: 120 columns, single quotes, trailing commas | .prettierrc, server/src/tooling/format.test.ts:26 | Proved | format.test.ts:26 | |
+| Format check rejects drift | A 3-space-indented block and double quotes fail; house style passes | server/src/tooling/format.test.ts:31-44 | Proved | format.test.ts:31, format.test.ts:35, format.test.ts:41 (prettier.check with the resolved settings) | |
+| Repository passes `npm run format:check` | Exit 0 on the commit that adds it, so CI's format step (ci-build.sh:46, before the tests) is green | package.json `format:check` | Fails | `prettier --check .` (3.10.1) on 5da0142 flags 31 files, e.g. spike/config.ts:49 and spike/testing/xml.ts:76 (no final newline), spike/routes.test.ts:39-42, spike/hls.test.ts:99,103, web/src/App.tsx:98. Gate 0.1.2 F1 | #79 (gate 0.1.2 F1) |

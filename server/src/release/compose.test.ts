@@ -23,7 +23,9 @@ describe('composeFile', () => {
   });
 
   it('keeps at most three 10 MB log files', () => {
-    expect(text).toContain('    logging:\n      driver: json-file\n      options:\n        max-size: "10m"\n        max-file: "3"\n');
+    expect(text).toContain(
+      '    logging:\n      driver: json-file\n      options:\n        max-size: "10m"\n        max-file: "3"\n',
+    );
   });
 
   it('has no tabs and ends with a newline', () => {

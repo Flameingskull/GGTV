@@ -19,7 +19,9 @@ describe('fetchHealth', () => {
   });
 
   it('explains a database problem', async () => {
-    const result = await fetchHealth(answer(503, { status: 'error', version: '0.1.1', database: 'error' } satisfies Health));
+    const result = await fetchHealth(
+      answer(503, { status: 'error', version: '0.1.1', database: 'error' } satisfies Health),
+    );
     expect(result).toEqual({
       kind: 'problem',
       message: "The GGTV server is running, but it can't use its database in /data.",
@@ -63,7 +65,9 @@ describe('fetchHealth', () => {
         (_url, signal) =>
           new Promise<HealthResponse>((_resolve, reject) => {
             signals.push(signal);
-            signal.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
+            signal.addEventListener('abort', () =>
+              reject(new DOMException('The operation was aborted.', 'AbortError')),
+            );
           }),
       );
       await vi.advanceTimersByTimeAsync(HEALTH_TIMEOUT_MS - 1);
@@ -88,7 +92,9 @@ describe('fetchHealth', () => {
         status: 200,
         json: () =>
           new Promise<unknown>((_resolve, reject) => {
-            signal.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
+            signal.addEventListener('abort', () =>
+              reject(new DOMException('The operation was aborted.', 'AbortError')),
+            );
           }),
       }));
       await vi.advanceTimersByTimeAsync(HEALTH_TIMEOUT_MS);
@@ -104,7 +110,9 @@ describe('fetchHealth', () => {
   it('stops its time limit once the server has answered', async () => {
     vi.useFakeTimers();
     try {
-      const result = await fetchHealth(answer(200, { status: 'ok', version: '0.1.1', database: 'ok' } satisfies Health));
+      const result = await fetchHealth(
+        answer(200, { status: 'ok', version: '0.1.1', database: 'ok' } satisfies Health),
+      );
       expect(result).toEqual({ kind: 'ok', version: '0.1.1' });
       expect(vi.getTimerCount()).toBe(0);
     } finally {

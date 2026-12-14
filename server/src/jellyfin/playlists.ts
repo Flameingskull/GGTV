@@ -1,4 +1,6 @@
+import { idBatches } from './batches.js';
 import { fields } from './contract.js';
+import { JellyfinError } from './errors.js';
 import type { JellyfinHttp } from './http.js';
 import { DEFAULT_ITEM_FIELDS } from './items.js';
 import { parseItemsPage } from './parse.js';
@@ -8,9 +10,6 @@ import type { ItemsPage } from './types.js';
 // entry is named by its playlistItemId (from getPlaylistItems), not the item's own id, since an episode can be in a
 // playlist twice. Long lists go in batches, so no request address grows too long for Jellyfin to accept.
 
-/** Ids per request when adding or removing entries. */
-export const PLAYLIST_BATCH_SIZE = 100;
-
 export interface NewPlaylist {
   name: string;
   /** The person the playlist belongs to. */
@@ -19,6 +18,8 @@ export interface NewPlaylist {
   itemIds?: readonly string[];
   /** Default 'Video'. */
   mediaType?: string;
+  /** Whether everyone on the server may see it. Default false: only its owner does, as channels are private. */
+  isPublic?: boolean;
 }
 
 export interface PlaylistItemsQuery {
@@ -33,12 +34,10 @@ function itemsPath(playlistId: string): string {
   return `/Playlists/${encodeURIComponent(playlistId)}/Items`;
 }
 
-function batches(ids: readonly string[]): string[][] {
-  const result: string[][] = [];
-  for (let start = 0; start < ids.length; start += PLAYLIST_BATCH_SIZE) {
-    result.push(ids.slice(start, start + PLAYLIST_BATCH_SIZE));
-  }
-  return result;
+// A failed batch's own error, with how far the list got added to its message. Kind, status and endpoint stay.
+function withProgress(error: JellyfinError, progress: string): JellyfinError {
+  const detail = error.message.replace(`${error.endpoint}: `, '');
+  return new JellyfinError(error.kind, error.endpoint, `${detail} ${progress}`, error.status);
 }
 
 /** Creates a playlist (POST /Playlists) and answers its id. */
@@ -49,6 +48,7 @@ export async function createPlaylist(http: JellyfinHttp, playlist: NewPlaylist):
       Ids: playlist.itemIds ?? [],
       UserId: playlist.userId,
       MediaType: playlist.mediaType ?? 'Video',
+      IsPublic: playlist.isPublic ?? false,
     },
   });
   return fields(answer, 'POST /Playlists').str('Id');
@@ -65,13 +65,15 @@ export async function getPlaylistItems(
     startIndex: query.startIndex,
     limit: query.limit,
     fields: query.fields ?? DEFAULT_ITEM_FIELDS,
+    enableUserData: true,
   });
-  return parseItemsPage(answer, 'GET /Playlists/{playlistId}/Items');
+  return parseItemsPage(answer, 'GET /Playlists/{playlistId}/Items', true);
 }
 
 /**
- * Adds items at the end of a playlist, in order (POST /Playlists/{playlistId}/Items), PLAYLIST_BATCH_SIZE at a time.
- * No items sends nothing. If a batch fails, the batches before it stay added and the error says which call failed.
+ * Adds items at the end of a playlist, in order (POST /Playlists/{playlistId}/Items), ID_BATCH_SIZE at a time. No
+ * items sends nothing. If a batch fails, the batches before it stay added and the error says how many items were
+ * added before it. After a timeout the failed batch may have landed too: read getPlaylistItems before trying again.
  */
 export async function addPlaylistItems(
   http: JellyfinHttp,
@@ -79,19 +81,41 @@ export async function addPlaylistItems(
   userId: string,
   itemIds: readonly string[],
 ): Promise<void> {
-  for (const batch of batches(itemIds)) {
-    await http.send('POST', itemsPath(playlistId), { query: { ids: batch, userId } });
+  let added = 0;
+  for (const batch of idBatches(itemIds)) {
+    try {
+      await http.send('POST', itemsPath(playlistId), { query: { ids: batch, userId } });
+    } catch (error) {
+      if (error instanceof JellyfinError) {
+        throw withProgress(error, `after ${added} of ${itemIds.length} items were added`);
+      }
+      throw error;
+    }
+    added += batch.length;
   }
 }
 
-/** Removes entries by their playlistItemId (DELETE /Playlists/{playlistId}/Items), in batches. None sends nothing. */
+/**
+ * Removes entries by their playlistItemId (DELETE /Playlists/{playlistId}/Items), ID_BATCH_SIZE at a time. None sends
+ * nothing. If a batch fails, the error says how many entries were removed before it; after a timeout the failed batch
+ * may have gone too, so read getPlaylistItems before trying again.
+ */
 export async function removePlaylistItems(
   http: JellyfinHttp,
   playlistId: string,
   entryIds: readonly string[],
 ): Promise<void> {
-  for (const batch of batches(entryIds)) {
-    await http.send('DELETE', itemsPath(playlistId), { query: { entryIds: batch } });
+  let removed = 0;
+  for (const batch of idBatches(entryIds)) {
+    try {
+      await http.send('DELETE', itemsPath(playlistId), { query: { entryIds: batch } });
+    } catch (error) {
+      if (error instanceof JellyfinError) {
+        throw withProgress(error, `after ${removed} of ${entryIds.length} items were removed`);
+      }
+      throw error;
+    }
+    removed += batch.length;
   }
 }
 

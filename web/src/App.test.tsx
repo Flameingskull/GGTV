@@ -18,7 +18,10 @@ describe('App', () => {
   it('shows the problem, then checks again when asked', async () => {
     const loadHealth = vi
       .fn<() => Promise<HealthResult>>()
-      .mockResolvedValueOnce({ kind: 'problem', message: "The GGTV server didn't answer. Check that its container is running." })
+      .mockResolvedValueOnce({
+        kind: 'problem',
+        message: "The GGTV server didn't answer. Check that its container is running.",
+      })
       .mockResolvedValueOnce({ kind: 'ok', version: '0.1.1' });
     render(<App loadHealth={loadHealth} />);
     const alert = await screen.findByRole('alert');
@@ -69,7 +72,10 @@ describe('App', () => {
     const loadHealth = vi
       .fn<() => Promise<HealthResult>>()
       .mockResolvedValueOnce({ kind: 'ok', version: '0.1.1' })
-      .mockResolvedValueOnce({ kind: 'problem', message: "The GGTV server didn't answer. Check that its container is running." });
+      .mockResolvedValueOnce({
+        kind: 'problem',
+        message: "The GGTV server didn't answer. Check that its container is running.",
+      });
     const { unmount } = render(<App loadHealth={loadHealth} now={now} />);
     expect(await screen.findByText(`Checked at ${formatCheckedAt(clock, clock)}.`)).toBeTruthy();
     try {

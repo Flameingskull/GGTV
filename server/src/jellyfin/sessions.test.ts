@@ -35,7 +35,12 @@ describe('getSessions', () => {
     const sessions = await getSessions(client.http);
     expect(client.calls[0].url).toBe('http://jellyfin.test:8096/Sessions');
     expect(sessions[1]).toMatchObject({ userName: 'admin-one', nowPlayingItem: null });
-    expect(sessions[1].playState).toEqual({ positionTicks: null, isPaused: false, mediaSourceId: null, playMethod: null });
+    expect(sessions[1].playState).toEqual({
+      positionTicks: null,
+      isPaused: false,
+      mediaSourceId: null,
+      playMethod: null,
+    });
   });
 
   it('reads no sessions as an empty list, and a session no one signed in to as having no user', async () => {

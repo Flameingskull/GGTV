@@ -18,6 +18,8 @@ tsconfig.base.json
 server/tsconfig*.json
 web/tsconfig.json
 eslint.config.js
+.prettierrc
+.prettierignore
 server/vitest.config.ts
 web/vite.config.ts
 web/index.html
@@ -29,3 +31,4 @@ docker-entrypoint.sh
 server/src/**/*.test.ts
 web/src/**/*.test.ts
 web/src/**/*.test.tsx
+server/src/**/testing/fixtures/*

@@ -31,6 +31,8 @@ export function readSpikeConfig(env: NodeJS.ProcessEnv): SpikeConfig | null {
     return null;
   }
   const value = (name: string): string => (env[name] ?? '').trim();
+  // Jellyfin writes ids as 32 lower-case hex digits; an id copied with dashes or capitals is written the same way.
+  const id = (name: string): string => value(name).replace(/-/g, '').toLowerCase();
   const problems = REQUIRED.filter((name) => value(name) === '').map((name) => `${name} is not set.`);
   const startText = value('GGTV_SPIKE_START_SECONDS');
   const start = startText === '' ? 0 : Number(startText);
@@ -41,9 +43,23 @@ export function readSpikeConfig(env: NodeJS.ProcessEnv): SpikeConfig | null {
   return {
     jellyfinUrl: value('GGTV_SPIKE_JELLYFIN_URL'),
     apiKey: value('GGTV_SPIKE_API_KEY'),
-    userId: value('GGTV_SPIKE_USER_ID'),
-    episodeIds: [value('GGTV_SPIKE_EPISODE_1'), value('GGTV_SPIKE_EPISODE_2')],
+    userId: id('GGTV_SPIKE_USER_ID'),
+    episodeIds: [id('GGTV_SPIKE_EPISODE_1'), id('GGTV_SPIKE_EPISODE_2')],
     startSeconds: startIsValid ? start : 0,
     problems,
   };
+}
+
+/**
+ * What GGTV logs at start-up while the spike is on: where it is, that its stream playlist carries the Jellyfin API key
+ * (/spike/channel.m3u8 answers anyone on the network, and every segment address in it holds the key), and whether it
+ * is ready.
+ */
+export function spikeStartupWarning(config: SpikeConfig): string {
+  const state = config.problems.length === 0 ? 'It is ready.' : `It is not ready: ${config.problems.join(' ')}`;
+  return (
+    'The feasibility spike is on (GGTV_SPIKE=1) under /spike/. Its stream playlist gives the Jellyfin API key to ' +
+    'anyone on the network who requests it: use a dedicated key and turn the spike off after testing. ' +
+    state
+  );
 }

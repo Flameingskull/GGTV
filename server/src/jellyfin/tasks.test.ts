@@ -23,7 +23,11 @@ describe('getScheduledTasks', () => {
       currentProgressPercentage: 42.5,
       lastResult: { status: 'Completed', endTimeUtc: '2026-11-27T03:04:10.0000000Z' },
     });
-    expect(tasks[1]).toMatchObject({ state: 'Idle', currentProgressPercentage: null, lastResult: { status: 'Failed' } });
+    expect(tasks[1]).toMatchObject({
+      state: 'Idle',
+      currentProgressPercentage: null,
+      lastResult: { status: 'Failed' },
+    });
     expect(tasks[2].lastResult).toBeNull();
   });
 
@@ -52,7 +56,9 @@ describe('startScheduledTask', () => {
 
 describe('refreshGuide', () => {
   it('finds the Refresh Guide task by its key and starts it', async () => {
-    const client = fakeClient((call) => (call.method === 'GET' ? { json: fixtureJson('scheduled-tasks.json') } : { status: 204 }));
+    const client = fakeClient((call) =>
+      call.method === 'GET' ? { json: fixtureJson('scheduled-tasks.json') } : { status: 204 },
+    );
     await expect(refreshGuide(client.http)).resolves.toBe(GUIDE_TASK);
     expect(client.calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       `GET ${BASE}/ScheduledTasks`,
@@ -61,7 +67,9 @@ describe('refreshGuide', () => {
   });
 
   it('fails as a contract error, starting nothing, when the server has no such task', async () => {
-    const tasks = (fixtureJson('scheduled-tasks.json') as { Key: string }[]).filter((task) => task.Key !== 'RefreshGuide');
+    const tasks = (fixtureJson('scheduled-tasks.json') as { Key: string }[]).filter(
+      (task) => task.Key !== 'RefreshGuide',
+    );
     const client = fakeClient(() => ({ json: tasks }));
     await expect(refreshGuide(client.http)).rejects.toMatchObject({
       kind: 'contract',

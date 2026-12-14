@@ -6,8 +6,11 @@ import { JellyfinError } from '../jellyfin/errors.js';
 
 const MEDIA_ENDPOINT = 'GET /Videos/{itemId}/main.m3u8';
 
-/** How many segments each answer lists: about 36 seconds with Jellyfin's usual 6-second segments. */
+/** The most segments one answer lists: about 36 seconds with Jellyfin's usual 6-second segments. */
 export const WINDOW_SEGMENTS = 6;
+
+/** Where players join a live playlist: the third segment from its end (ffmpeg's live_start_index -3, hls.js's 3). */
+const JOIN_FROM_END = 3;
 
 export interface Segment {
   /** Seconds, from the segment's #EXTINF. */
@@ -59,9 +62,10 @@ export function segmentsFrom(segments: readonly Segment[], startSeconds: number)
 
 /**
  * A segment's full address on Jellyfin, for Jellyfin's tuner to fetch: resolved against /Videos/{itemId}/, with GGTV's
- * API key as ApiKey (any key already in it is replaced). The tuner runs inside Jellyfin, so the key never reaches a
- * viewer's client (design, "Authentication"). An address that points away from Jellyfin is a contract error, so the
- * key is never sent anywhere else.
+ * API key as ApiKey (any key already in it is replaced). The stitched playlist that lists these addresses answers
+ * anyone on the network, so anyone who requests it gets the key: the spike is off unless GGTV_SPIKE=1, warns about
+ * this at start-up, and should use a dedicated key (stage 3 decides how channel segments are authorised). An address
+ * that points away from Jellyfin is a contract error, so the key is never sent anywhere else.
  */
 export function signedSegmentUrl(baseUrl: string, itemId: string, uri: string, apiKey: string): string {
   const base = baseUrl.trim().replace(/\/+$/, '');
@@ -76,17 +80,20 @@ export function signedSegmentUrl(baseUrl: string, itemId: string, uri: string, a
 }
 
 /**
- * The live playlist `position` seconds after the tune-in: up to WINDOW_SEGMENTS segments from the one playing then,
- * with #EXT-X-DISCONTINUITY before the first segment of the next episode. #EXT-X-MEDIA-SEQUENCE and
- * #EXT-X-DISCONTINUITY-SEQUENCE count what has left the window, and #EXT-X-ENDLIST follows the last segment.
+ * The live playlist `position` seconds after the tune-in. The segment playing then sits third from the end of the
+ * window (JOIN_FROM_END), where players join, so a viewer sees what the guide says is on: the window holds up to 3
+ * segments before it and 2 after it, WINDOW_SEGMENTS in all. #EXT-X-DISCONTINUITY comes before the first segment of
+ * the next episode, #EXT-X-MEDIA-SEQUENCE and #EXT-X-DISCONTINUITY-SEQUENCE count what has left the window, and
+ * #EXT-X-ENDLIST follows the last segment.
  */
 export function renderLivePlaylist(segments: readonly StitchedSegment[], position: number): string {
-  let first = 0;
+  let playing = 0;
   let elapsed = 0;
-  while (first < segments.length - 1 && elapsed + segments[first].duration <= position) {
-    elapsed += segments[first].duration;
-    first += 1;
+  while (playing < segments.length - 1 && elapsed + segments[playing].duration <= position) {
+    elapsed += segments[playing].duration;
+    playing += 1;
   }
+  const first = Math.max(0, playing - (WINDOW_SEGMENTS - JOIN_FROM_END));
 
   let discontinuities = 0;
   for (let index = 1; index <= first; index += 1) {
@@ -95,7 +102,7 @@ export function renderLivePlaylist(segments: readonly StitchedSegment[], positio
     }
   }
 
-  const window = segments.slice(first, first + WINDOW_SEGMENTS);
+  const window = segments.slice(first, playing + JOIN_FROM_END);
   const targetDuration = Math.ceil(Math.max(...segments.map((segment) => segment.duration)));
   const lines = [
     '#EXTM3U',

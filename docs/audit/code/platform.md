@@ -2,8 +2,9 @@
 
 > No full audit yet: rows from build gates only.
 > Build gate 0.1.1: 21 functions checked.
+> Build gate 0.1.2: 5 functions checked (app.ts, config.ts, index.ts and format.test.ts read in full in snapshot 5da0142).
 > Audited 2026-11-27 against 0.1.1 (build gate). Files read in full: 13 of 13 changed (the area's only files so far).
-> Results: 13 Verified, 4 Read OK, 0 Defect, 3 Risk, 1 Improve, 0 Not checked.
+> Results: 16 Verified, 5 Read OK, 0 Defect, 3 Risk, 2 Improve, 0 Not checked.
 
 ## Files
 
@@ -22,6 +23,7 @@
 | server/src/release/compose.ts | Yes |
 | server/src/release/compose.test.ts | Yes |
 | server/src/release/write-compose.ts | Yes |
+| server/src/tooling/format.test.ts | Yes |
 
 ## Checks
 
@@ -48,3 +50,8 @@
 | composeFile (version pin, port, volume, network, restart, refusals) | Logic | server/src/release/compose.ts:7-31 | Verified | compose.test.ts, five tests including five refused versions; `docker compose config` in ci-build.sh release | |
 | Compose file requires an external `jellyfin` network | Lifecycle (first start) | server/src/release/compose.ts:14,23,26-28 | Risk | A host-networked or differently named Jellyfin setup can't `docker compose up`; owner decision; gate 0.1.1 F6 | #72 |
 | write-compose.ts | Failure | server/src/release/write-compose.ts:6-12 | Read OK | Usage error exits 2; a bad version throws and exits 1, failing the step. Run only in release mode (gate 0.1.1 F4) | |
+| buildApp registers the spike's URLs only when `spike` is given | Logic, release safety | server/src/app.ts:68-70 | Verified | spike/routes.test.ts "answers 404 at every spike URL when the spike is off" (buildApp without `spike`); registered before @fastify/static, so its wildcard can't shadow them | |
+| loadConfig `spike` field | Logic | server/src/config.ts:26 | Verified | spike/config.test.ts: `loadConfig({}).spike` is null, `loadConfig(FULL).spike?.startSeconds` is 90 | |
+| index.ts spike wiring and start-up warning | Lifecycle, privacy | server/src/index.ts:20-25 | Read OK | Passes `{ config }` only when GGTV_SPIKE=1; the warning names missing variables, never their values. No test drives index.ts | |
+| Formatter settings (format.test.ts) | Tests | server/src/tooling/format.test.ts:1-46 | Verified | The tests read the root .prettierrc and fail if a 3-space block or double quotes pass; `npm run format:check` itself runs only in CI (ci-build.sh "format check") | |
+| format.test.ts imports `prettier`, which only the root package.json declares | Structure, dependencies | server/src/tooling/format.test.ts:2, server/package.json | Improve | Resolves only because npm hoists root devDependencies; gate 0.1.2 F7 | #79 |

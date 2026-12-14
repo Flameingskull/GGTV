@@ -104,3 +104,15 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   it by doing the next order's change, then stops on "lines unchanged: no". Every order in such a chain gets the Don't
   line: "If your change leaves the file unfinished (an unused import, a name not yet defined, code that won't compile),
   leave it: a later order in this run finishes it." Better still, order the chain so each step compiles.
+- 0.1.2 gate (2026-12-14): the coder "improves" lines next to its find (a `.filter` chain rewritten, a stray indent
+  space, a camelCase rewrite of a PascalCase fixture constant). Name the tempting neighbour in "Don't" and have "Done
+  when" quote it unchanged, by line number.
+- 0.1.2 gate (2026-12-14): it dropped the `)` from a `});` closing a replaced block twice. When a replacement ends in a
+  closer, "Done when" quotes that last line by number ("line 162 is `  });`").
+- 0.1.2 gate (2026-12-14): a value that is invalid on purpose (a lone surrogate `\uD800`) was "corrected" to `�`.
+  Say why it is invalid on purpose, "don't change it after typing it", and name the neighbouring assertion that stays.
+- 0.1.2 gate (2026-12-14): an append-at-end order wrote its block twice and still reported the expected line count;
+  the review's patch comparison is the real check. To delete a block, make the find exactly the lines that go (the
+  empty separator too) and the replacement nothing.
+- 0.1.2 gate (2026-12-14): one-line corrections quoting 3 lines of context, the changed line's number and the file's
+  line count ran clean in under 15 seconds each. Keep that shape for corrections.

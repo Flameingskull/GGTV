@@ -18,7 +18,12 @@ const LIVE_KEY = process.env.GGTV_LIVE_KEY ?? '';
 const LIVE_TIMEOUT_MS = 60_000;
 
 describe.skipIf(LIVE_URL === '' || LIVE_KEY === '')('the live contract (GGTV_LIVE_URL and GGTV_LIVE_KEY)', () => {
-  const http = createJellyfinHttp({ baseUrl: LIVE_URL, apiKey: LIVE_KEY, clientVersion: 'live-test', timeoutMs: 20_000 });
+  const http = createJellyfinHttp({
+    baseUrl: LIVE_URL,
+    apiKey: LIVE_KEY,
+    clientVersion: 'live-test',
+    timeoutMs: 20_000,
+  });
 
   it('reads the server identity of a supported Jellyfin version', { timeout: LIVE_TIMEOUT_MS }, async () => {
     const info = await getSystemInfo(http);

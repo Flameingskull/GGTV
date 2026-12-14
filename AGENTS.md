@@ -31,6 +31,7 @@ re-read a file you created or changed and it matches the order, report `done`, n
   defined, types and nullability match, named arguments exist, every case of a branch is covered, and parentheses and
   braces balance.
 - **No git, no `gh`, no internet.** Never commit, push, reset, stash or change branches. The other agents handle that.
+  To list files, use `git ls-files <path>` or your glob tool; `find` isn't allowed (#78).
 - Don't edit `CLAUDE.md`, `AGENTS.md`, `opencode.json`, anything in `.claude/`, `docs/`, `RELEASE_NOTES.md`,
   `README.md`, `.github/workflows/build.yml`, or any key, keystore or secrets file.
 

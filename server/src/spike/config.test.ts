@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../config.js';
-import { readSpikeConfig } from './config.js';
+import { readSpikeConfig, spikeStartupWarning } from './config.js';
 
 // The spike's settings come from the environment until the settings store exists (#14, #17).
 
@@ -51,5 +51,33 @@ describe('readSpikeConfig', () => {
     expect(config?.startSeconds).toBe(0);
     expect(readSpikeConfig({ ...FULL, GGTV_SPIKE_START_SECONDS: '1.5' })?.problems).toHaveLength(1);
     expect(readSpikeConfig({ ...FULL, GGTV_SPIKE_START_SECONDS: 'soon' })?.problems).toHaveLength(1);
+  });
+
+  it('writes ids the way Jellyfin does: 32 lower-case hex digits, without dashes', () => {
+    const config = readSpikeConfig({
+      ...FULL,
+      GGTV_SPIKE_USER_ID: 'U0000000-0000-0000-0000-000000000001',
+      GGTV_SPIKE_EPISODE_1: 'E0000000-0000-0000-0000-000000000101',
+      GGTV_SPIKE_EPISODE_2: ' e0000000-0000-0000-0000-000000000102 ',
+    });
+    expect(config?.userId).toBe('u0000000000000000000000000000001');
+    expect(config?.episodeIds).toEqual(['e0000000000000000000000000000101', 'e0000000000000000000000000000102']);
+    expect(config?.problems).toEqual([]);
+  });
+});
+
+describe('spikeStartupWarning', () => {
+  const ON =
+    'The feasibility spike is on (GGTV_SPIKE=1) under /spike/. Its stream playlist gives the Jellyfin API key to ' +
+    'anyone on the network who requests it: use a dedicated key and turn the spike off after testing.';
+
+  it('says the stream playlist carries the API key, and that the spike is ready', () => {
+    const config = readSpikeConfig(FULL);
+    expect(config && spikeStartupWarning(config)).toBe(`${ON} It is ready.`);
+  });
+
+  it('names what is missing when the spike is not ready', () => {
+    const config = readSpikeConfig({ ...FULL, GGTV_SPIKE_API_KEY: '' });
+    expect(config && spikeStartupWarning(config)).toBe(`${ON} It is not ready: GGTV_SPIKE_API_KEY is not set.`);
   });
 });

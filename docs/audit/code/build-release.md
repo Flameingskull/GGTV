@@ -2,9 +2,10 @@
 
 > No full audit yet: rows from build gates only.
 > Build gate 0.1.1: 24 functions checked.
+> Build gate 0.1.2: 14 functions checked (snapshot 5da0142; package-lock.json read in its patch only).
 > Audited 2026-11-27 against 0.1.1 (build gate). Files read in full: 22 of 23 changed (package-lock.json checked by
 > script, not read line by line).
-> Results: 3 Verified, 11 Read OK, 0 Defect, 4 Risk, 6 Improve, 0 Not checked.
+> Results: 3 Verified, 17 Read OK, 0 Defect, 5 Risk, 6 Improve, 2 Not checked.
 
 ## Files
 
@@ -12,6 +13,8 @@
 | --- | --- |
 | .dockerignore | Yes |
 | .gitattributes | Yes |
+| .prettierignore | Yes |
+| .prettierrc | Yes |
 | .github/dependabot.yml | Yes |
 | .github/scripts/ci-build.sh | Yes |
 | .github/scripts/smoke-image.sh | Yes |
@@ -48,17 +51,26 @@
 | build.yml GHCR login, push, :latest after publish, packages: write | Release safety | .github/workflows/build.yml:26-30,78-89,158-164 | Read OK | GITHUB_TOKEN only; version tag pushed after build and smoke, :latest after the release is published. A failed :latest push can't be repaired by a re-run (the guard then skips the commit) | |
 | Release assets not checked before publishing | Build gates | .github/workflows/build.yml:91-164 | Risk | `releaseAssets` read only by .claude/scripts/watch-ci.ps1 after the run; gate 0.1.1 F3 | #12 (fixed in build.yml in 0.1.1's gate) |
 | errors.txt pattern | Build | .github/workflows/build.yml:180 | Improve | ESLint (`  12:5  error  ...`) and BuildKit (`ERROR: ...`) lines not kept; gate 0.1.1 F9 | #11 (fixed in build.yml in 0.1.1's gate) |
-| status.txt result ignores package/publish failures | Build | .github/workflows/build.yml:170-172 | Improve | Already there; gate 0.1.1 F13 | #77 |
+| status.txt result ignores package/publish failures | Build | .github/workflows/build.yml:182-186 | Read OK | Gate 0.1.2: RESULT is now `${{ job.status }}`, which GitHub evaluates when the `always()` step runs, so any earlier failed step (named or not) gives `failure` and a cancel gives `cancelled`; no step uses `continue-on-error`. Was Improve (gate 0.1.1 F13) | #77 |
 | BUILD_OFFSET, signing and secrets untouched | Release safety, rule 1 | .github/workflows/build.yml:31-34 | Read OK | Patch leaves BUILD_OFFSET: 0 and the version steps unchanged; no new secret | |
 | pr.yml: no push, no secrets, read-only token | Release safety | .github/workflows/pr.yml:12-27 | Read OK | `contents: read`, no login, no packages permission; check mode never pushes | |
 | Image platforms | Release | .github/scripts/ci-build.sh:48 | Improve | amd64 only; arm64 hosts can't pull; owner decision; gate 0.1.1 F10 | #74 |
 | Dependabot npm groups and ignores | Dependencies | .github/dependabot.yml:21-40 | Read OK | Toolchain pieces grouped (typescript, vite/vitest, react, fastify, sqlite); @types/node major ignored | |
-| Base image tag and Dependabot Docker entry | Dependencies | Dockerfile:5,20, .github/dependabot.yml:43-49 | Improve | Moving `node:22-bookworm-slim` tag: unreproducible builds, Dependabot proposes nothing; gate 0.1.1 F11 | #75 |
+| Base image tag and Dependabot Docker entry | Dependencies | Dockerfile:5,20, .github/dependabot.yml:42-50 | Read OK | Gate 0.1.2: both stages `node:22.23.5-bookworm-slim`; the Docker entry ignores `node` semver-major, so Node 22 patches and minors are proposed and 24 is not; only the FROM lines changed (port, /data, image name untouched). Was Improve (gate 0.1.1 F11) | #75 |
 | eslint.config.js rule set | Structure, project rules | eslint.config.js:5-9 | Improve | No `no-non-null-assertion` (a conventions.md rule) and no react-hooks rules; gate 0.1.1 F8 | #73 |
 | tsconfig.base/server/web, tsconfig.build | Build | tsconfig.base.json, server/tsconfig*.json, web/tsconfig.json | Read OK | strict, NodeNext for the server (TLA in index.ts works), Bundler for web, tests excluded from the server build | |
-| Root, server and web package.json | Dependencies | package.json, server/package.json, web/package.json | Read OK | Every version exact; runtime deps only fastify, @fastify/static, better-sqlite3; scripts match ci-build.sh | |
-| package-lock.json | Dependencies, licences | package-lock.json | Verified | Script check: lockfileVersion 3, every `resolved` from registry.npmjs.org, every package.json pin matches the lock, install scripts only better-sqlite3, esbuild, fsevents; licences MIT/ISC/Apache/BSD/BlueOak and permissive duals. `npm ci` in CI fails on any mismatch | |
+| Root, server and web package.json | Dependencies | package.json, server/package.json, web/package.json | Read OK | Every version exact; runtime deps only fastify, @fastify/static, better-sqlite3; scripts match ci-build.sh. Gate 0.1.2: root adds `prettier` 3.10.1 (exact, dev) and `format` / `format:check` scripts | |
+| package-lock.json | Dependencies, licences | package-lock.json | Verified | Script check: lockfileVersion 3, every `resolved` from registry.npmjs.org, every package.json pin matches the lock, install scripts only better-sqlite3, esbuild, fsevents; licences MIT/ISC/Apache/BSD/BlueOak and permissive duals. `npm ci` in CI fails on any mismatch. Gate 0.1.2 patch: one new entry, `node_modules/prettier` 3.10.1 from registry.npmjs.org with an integrity hash, `dev: true`, MIT, no dependencies, no install script | |
 | .dockerignore | Security | .dockerignore:1-12 | Read OK | nimbalyst-local (dev server key), .env, .git, docs excluded; the Dockerfile copies named paths only | |
 | .gitattributes, .gitignore | Build | .gitattributes:1-3, .gitignore:1-17 | Read OK | `git ls-files --eol` shows ci-build.sh as i/lf w/lf; node_modules, dist, *.tsbuildinfo, nimbalyst-local ignored | |
-| opencode.json `find *` allow | Security (coder sandbox) | opencode.json:35 | Risk | `find ... -exec` / `-delete` bypass the npm, node, docker, curl and rm denials; already there; gate 0.1.1 F14 | #78 |
+| opencode.json `find *` allow | Security (coder sandbox) | opencode.json:35-40 | Risk | Gate 0.1.2: denies `find *-exec*`, `*-ok*`, `*-delete*`, `*-fprint*`, `*-fls*` (also cover -execdir, -okdir, -fprint0, -fprintf) and they are longer than `find *`, so they win under both last-match and most-specific rules. Matching is on the command text, so shell quoting (`-e''xec`, `-del""ete`) still gets through; gate 0.1.2 F3 (was gate 0.1.1 F14) | #78 |
+| opencode.json other allowed commands that run programs or write files | Security (coder sandbox) | opencode.json:20-34, opencode.json:4-5 | Risk | `rg --pre <cmd>` runs a program per file; `git log/diff/show --output=<file>` writes any file, including the edit-denied opencode.json; the edit rule `"*": "allow"` reaches `.git/config` (core.fsmonitor runs on `git status`); already there; gate 0.1.2 F5 | #93 |
+| ci-build.sh "format check" step | Build gates | .github/scripts/ci-build.sh:46 | Read OK | Runs `npm run format:check` in both modes after lint and before tests, so pr.yml and build.yml both run it and a failure prints `error: ci-build: format check failed`. The repository fails it today on 31 files (known; a formatter pass is planned before the check branch) | #79 |
+| Node version CI tests on | Build repeatability | .github/workflows/build.yml:43-46, .github/workflows/pr.yml:17-20 | Improve | setup-node `node-version: 22` floats while the image is pinned to 22.23.5, and Dependabot doesn't update it; gate 0.1.2 F6 | #94 |
+| tsconfig.build.json leaves out `src/**/testing/**` | Build | server/tsconfig.build.json:6 | Read OK | No non-test file imports from a `testing/` folder (grep), so nothing excluded is pulled back into server/dist; the fake fetch and the XML reader stay out of the image | |
+| .prettierrc and .prettierignore | Build | .prettierrc:1-6, .prettierignore:1-14 | Read OK | 120 columns, single quotes, trailing commas (format.test.ts reads them); `dist/` matches at every depth; Prettier 3 also reads .gitignore, so node_modules and nimbalyst-local are skipped; Markdown, YAML, docs, .claude, the lockfile and opencode.json left alone | #79 |
+| New files outside every audit area | Structure (audit coverage) | docs/audit/code-areas.txt, docs/audit/areas.txt | Improve | .prettierrc, .prettierignore and server/src/jellyfin/testing/fixtures/* (16 files) match no area, so no full audit is told to read them; gate 0.1.2 F8 | #79 |
+| Jellyfin fixtures: secrets and personal data | Privacy | server/src/jellyfin/testing/fixtures/*.json, master.m3u8 | Read OK | Made-up ids (e0..., f0...), `made-up-key`, `made-up-access-token-0001`, example host names; no dev-server URL, key or real names. Whether they match real 10.9 answers is the jellyfin-client gate's question | |
+| status.txt after a failed publish (acceptance of #77) | Build | .github/workflows/build.yml:182-192 | Not checked | Needs a release run with a failing step after "Build, test and package"; a green release only shows the success case | #77 |
+| `node:22.23.5-bookworm-slim` exists on Docker Hub | Build | Dockerfile:5,20 | Not checked | No network check here; CI's "docker image" step fails at the first FROM if the tag doesn't exist | #75 |
 | vite.config.ts, server/vitest.config.ts, web/index.html | Build, tests | web/vite.config.ts, server/vitest.config.ts, web/index.html | Read OK | Test globs match the files beside the code; jsdom for web, node for server; `<title>GGTV</title>` is what smoke-image.sh looks for | |

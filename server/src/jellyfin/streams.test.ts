@@ -23,7 +23,7 @@ describe('getMasterPlaylist', () => {
   it('reads the playlist and the path of each stream playlist, without any key in them', async () => {
     const client = fakeClient(() => ({ text: fixtureText('master.m3u8') }));
     const playlist = await getMasterPlaylist(client.http, ITEM, OPTIONS);
-    expect(playlist.text.startsWith('#EXTM3U')).toBe(true);
+    expect(JSON.stringify(playlist)).not.toContain('made-up-key');
     expect(playlist.variantPaths).toEqual([
       `/Videos/${ITEM}/main.m3u8?DeviceId=ggtv-test&MediaSourceId=${ITEM}&PlaySessionId=p0001` +
         '&VideoCodec=h264&AudioCodec=aac&SegmentContainer=ts',
@@ -47,12 +47,15 @@ describe('variantPaths', () => {
   });
 
   it('fails when a stream address is absolute', () => {
-    expect(() => variantPaths(ITEM, '#EXTM3U\nhttp://elsewhere/main.m3u8\n')).toThrow('a stream address is not relative');
+    expect(() => variantPaths(ITEM, '#EXTM3U\nhttp://elsewhere/main.m3u8\n')).toThrow(
+      'a stream address is not relative',
+    );
     expect(() => variantPaths(ITEM, '#EXTM3U\n/Videos/x/main.m3u8\n')).toThrow('a stream address is not relative');
   });
 
   it('reads every stream of a playlist with several, with CRLF line ends', () => {
-    const text = '#EXTM3U\r\n#EXT-X-STREAM-INF:BANDWIDTH=1\r\nlow.m3u8?ApiKey=k\r\n#EXT-X-STREAM-INF:BANDWIDTH=2\r\nhigh.m3u8\r\n';
+    const text =
+      '#EXTM3U\r\n#EXT-X-STREAM-INF:BANDWIDTH=1\r\nlow.m3u8?ApiKey=k\r\n#EXT-X-STREAM-INF:BANDWIDTH=2\r\nhigh.m3u8\r\n';
     expect(variantPaths(ITEM, text)).toEqual([`/Videos/${ITEM}/low.m3u8`, `/Videos/${ITEM}/high.m3u8`]);
   });
 });

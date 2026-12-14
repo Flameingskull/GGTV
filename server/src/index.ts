@@ -1,6 +1,7 @@
 import { buildApp } from './app.js';
 import { HOST, PORT, loadConfig } from './config.js';
 import { openDatabase, type OpenedDatabase } from './db/open.js';
+import { spikeStartupWarning } from './spike/config.js';
 
 // GGTV's entry point in the container (#11): open the database, then serve the API and the GUI on port 8410.
 const config = loadConfig();
@@ -20,8 +21,7 @@ const { db } = openOrExit();
 const spike = config.spike === null ? undefined : { config: config.spike };
 const app = await buildApp({ version: config.version, db, webRoot: config.webRoot, logger: true, spike });
 if (config.spike !== null) {
-  const state = config.spike.problems.length === 0 ? 'ready' : config.spike.problems.join(' ');
-  app.log.warn(`The feasibility spike is on (GGTV_SPIKE=1) under /spike/: ${state}`);
+  app.log.warn(spikeStartupWarning(config.spike));
 }
 
 // Docker stops the container with SIGTERM: finish open requests, then close the database cleanly.

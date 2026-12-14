@@ -22,8 +22,9 @@ export function parseUser(f: Fields): JellyfinUser {
   };
 }
 
-export function parseItem(f: Fields): JellyfinItem {
-  const userData = f.optObj('UserData');
+/** With requireUserData, an item without UserData is a contract error: a read that names a user carries progress. */
+export function parseItem(f: Fields, requireUserData = false): JellyfinItem {
+  const userData = requireUserData ? f.obj('UserData') : f.optObj('UserData');
   return {
     id: f.str('Id'),
     name: f.str('Name'),
@@ -47,11 +48,14 @@ export function parseItem(f: Fields): JellyfinItem {
   };
 }
 
-/** Reads the answer of Items, NextUp, Episodes, Resume and playlist items: { Items, TotalRecordCount, StartIndex }. */
-export function parseItemsPage(value: unknown, endpoint: string): ItemsPage {
+/**
+ * Reads the answer of Items, NextUp, Episodes, Resume and playlist items: { Items, TotalRecordCount, StartIndex }.
+ * The reads that name a user pass requireUserData, so an answer without the viewer's progress fails loudly.
+ */
+export function parseItemsPage(value: unknown, endpoint: string, requireUserData = false): ItemsPage {
   const f = fields(value, endpoint);
   return {
-    items: f.objList('Items').map(parseItem),
+    items: f.objList('Items').map((item) => parseItem(item, requireUserData)),
     totalRecordCount: f.num('TotalRecordCount'),
     startIndex: f.optNum('StartIndex') ?? 0,
   };

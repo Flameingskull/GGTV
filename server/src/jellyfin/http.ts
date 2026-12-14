@@ -32,6 +32,10 @@ export interface SendOptions {
   body?: unknown;
   /** Leaves the API key out: sign-in sends the person's own name and password instead. */
   anonymous?: boolean;
+  /** Sent as the Token instead of GGTV's API key: a person's own access token, as sign-out needs. */
+  accessToken?: string;
+  /** The DeviceId Jellyfin records for the call. Default 'ggtv-server'; sign-in sends the browser session's id. */
+  deviceId?: string;
 }
 
 export interface JellyfinHttp {
@@ -56,10 +60,15 @@ export function buildUrl(baseUrl: string, path: string, query: Query = {}): stri
   return url.toString();
 }
 
-function authorization(clientVersion: string, apiKey: string | null): string {
-  const parts = ['Client="GGTV"', 'Device="GGTV server"', 'DeviceId="ggtv-server"', `Version="${clientVersion}"`];
-  if (apiKey !== null) {
-    parts.push(`Token="${apiKey}"`);
+// Printable ASCII without '"': any other character can't go in a quoted value of the Authorization header.
+function headerSafe(value: string): boolean {
+  return /^[\x20\x21\x23-\x7e]*$/.test(value);
+}
+
+function authorization(clientVersion: string, token: string | null, deviceId: string): string {
+  const parts = ['Client="GGTV"', 'Device="GGTV server"', `DeviceId="${deviceId}"`, `Version="${clientVersion}"`];
+  if (token !== null) {
+    parts.push(`Token="${token}"`);
   }
   return `MediaBrowser ${parts.join(', ')}`;
 }
@@ -82,27 +91,43 @@ interface Answer {
 }
 
 export function createJellyfinHttp(options: JellyfinHttpOptions): JellyfinHttp {
+  if (!headerSafe(options.apiKey)) {
+    throw new JellyfinError('contract', 'configuration', "the Jellyfin API key holds a character a header can't carry");
+  }
+  if (!headerSafe(options.clientVersion)) {
+    throw new JellyfinError('contract', 'configuration', "GGTV's version holds a character a header can't carry");
+  }
   const timeoutMs = options.timeoutMs ?? 10_000;
   const retries = Math.max(0, options.retries ?? 2);
   const retryDelayMs = options.retryDelayMs ?? 500;
-  const log = options.log ?? ((): void => undefined);
   const doFetch = options.fetch ?? fetch;
 
-  // One attempt, body included, inside one timeout. It resolves to the answer or to the error; it never throws.
+  // A log that throws never changes what a call answers.
+  function log(line: string): void {
+    try {
+      options.log?.(line);
+    } catch {
+      // The line is lost; the call goes on.
+    }
+  }
+
+  // One attempt, body included, inside one timeout. It resolves to the answer or to the error; it never throws. Only
+  // fetch and the body read are inside the try, so nothing else is reported as "Jellyfin could not be reached".
   async function attempt(endpoint: string, url: string, init: RequestInit): Promise<Answer | JellyfinError> {
     const signal = AbortSignal.timeout(timeoutMs);
     const started = Date.now();
+    let answer: Answer;
     try {
       const response = await doFetch(url, { ...init, signal });
-      const text = await response.text();
-      log(`jellyfin ${endpoint} ${response.status} in ${Date.now() - started} ms`);
-      return { status: response.status, text };
+      answer = { status: response.status, text: await response.text() };
     } catch {
       const kind = signal.aborted ? 'timeout' : 'network';
       log(`jellyfin ${endpoint} failed (${kind}) after ${Date.now() - started} ms`);
       const message = kind === 'timeout' ? `no answer within ${timeoutMs} ms` : 'Jellyfin could not be reached';
       return new JellyfinError(kind, endpoint, message);
     }
+    log(`jellyfin ${endpoint} ${answer.status} in ${Date.now() - started} ms`);
+    return answer;
   }
 
   async function request(method: string, path: string, query: Query | undefined, init: RequestInit): Promise<Answer> {
@@ -135,9 +160,10 @@ export function createJellyfinHttp(options: JellyfinHttpOptions): JellyfinHttp {
     throw failure;
   }
 
-  function headers(accept: string, anonymous: boolean, json: boolean): Record<string, string> {
+  function headers(accept: string, json: boolean, sendOptions: SendOptions = {}): Record<string, string> {
+    const token = sendOptions.anonymous === true ? null : (sendOptions.accessToken ?? options.apiKey);
     const result: Record<string, string> = {
-      Authorization: authorization(options.clientVersion, anonymous ? null : options.apiKey),
+      Authorization: authorization(options.clientVersion, token, sendOptions.deviceId ?? 'ggtv-server'),
       Accept: accept,
     };
     if (json) {
@@ -149,17 +175,23 @@ export function createJellyfinHttp(options: JellyfinHttpOptions): JellyfinHttp {
   return {
     baseUrl: options.baseUrl,
     async getJson(path, query) {
-      const answer = await request('GET', path, query, { headers: headers('application/json', false, false) });
+      const answer = await request('GET', path, query, { headers: headers('application/json', false) });
       return parseJson(answer.text, `GET ${path.split('?')[0]}`);
     },
     async getText(path, query) {
-      const answer = await request('GET', path, query, { headers: headers('*/*', false, false) });
+      const answer = await request('GET', path, query, { headers: headers('*/*', false) });
       return answer.text;
     },
     async send(method, path, sendOptions = {}) {
+      for (const value of [sendOptions.accessToken, sendOptions.deviceId]) {
+        if (value !== undefined && !headerSafe(value)) {
+          const endpoint = `${method} ${path.split('?')[0]}`;
+          throw new JellyfinError('contract', endpoint, "a device id or token holds a character a header can't carry");
+        }
+      }
       const json = sendOptions.body !== undefined;
       const answer = await request(method, path, sendOptions.query, {
-        headers: headers('application/json', sendOptions.anonymous === true, json),
+        headers: headers('application/json', json, sendOptions),
         body: json ? JSON.stringify(sendOptions.body) : undefined,
       });
       return answer.text.trim() === '' ? null : parseJson(answer.text, `${method} ${path.split('?')[0]}`);

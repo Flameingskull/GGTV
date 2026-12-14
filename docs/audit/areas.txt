@@ -33,6 +33,7 @@ web/src/styles.css
 [jellyfin-client]
 server/src/jellyfin/auth.test.ts
 server/src/jellyfin/auth.ts
+server/src/jellyfin/batches.ts
 server/src/jellyfin/contract.ts
 server/src/jellyfin/errors.ts
 server/src/jellyfin/http.test.ts

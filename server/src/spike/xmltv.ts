@@ -12,9 +12,17 @@ export interface GuideProgramme {
   stop: number;
 }
 
-/** Text for an XML element or a double-quoted attribute. */
+// Characters XML 1.0 forbids even when escaped: C0 controls other than tab, line feed and carriage return, U+FFFE,
+// U+FFFF, and surrogates that aren't part of a pair. One in a title or overview would make the whole guide unreadable.
+// eslint-disable-next-line no-control-regex
+const NOT_XML_CHARACTER = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** Text for an XML element or a double-quoted attribute, without the characters XML can't carry. */
 export function escapeXml(text: string): string {
   return text
+    .replace(NOT_XML_CHARACTER, '')
+    .replace(LONE_SURROGATE, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -27,18 +35,23 @@ export function xmltvTime(ms: number): string {
   return `${new Date(ms).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
 }
 
-/** Episode 1 from startedAt, less the start position, then episode 2 straight after it. */
+/**
+ * Episode 1 from startedAt, then episode 2 straight after it. While someone is tuned in, stitchedSeconds holds how long
+ * each episode plays in the stream (SpikeChannel.episodeSeconds), so the guide changes episode when the stream does;
+ * otherwise each lasts its running time, less the start position for episode 1.
+ */
 export function guideProgrammes(
   episodes: readonly JellyfinItem[],
   startSeconds: number,
   startedAt: number,
+  stitchedSeconds: readonly number[] | null = null,
 ): GuideProgramme[] {
   let start = startedAt;
   return episodes.map((item, index) => {
     if (item.runTimeTicks === null) {
       throw new Error(`Jellyfin has no running time for episode ${index + 1} (${item.id}).`);
     }
-    const seconds = item.runTimeTicks / TICKS_PER_SECOND - (index === 0 ? startSeconds : 0);
+    const seconds = stitchedSeconds?.[index] ?? item.runTimeTicks / TICKS_PER_SECOND - (index === 0 ? startSeconds : 0);
     const programme = { item, start, stop: start + Math.max(0, Math.round(seconds * 1000)) };
     start = programme.stop;
     return programme;

@@ -33,3 +33,8 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
   its digest; compare the digest with the moving tag's to show a pin changes nothing.
 - 2026-11-27: a repo-wide formatting order (#79) runs last in a build, after every other order, or the coder's new code
   fails `format:check`.
+- 2026-12-14 (0.1.2 gate): in a review, `tsc --noEmit -p server/tsconfig.json`, ESLint on the touched folder and
+  `vitest run src/<folder>` are read-only on the working tree; run them to turn "looks wrong" into the exact error.
+- 2026-12-14: CI runs `npm run format:check` (since #79), so whitespace slips fail CI unless the main session's
+  `npm run format` runs first. Diff against scratch with CR and final-newline differences taken out, and keep scratch
+  output for every fix round: it found a round's faults in one pass.

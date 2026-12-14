@@ -95,8 +95,8 @@ export function App({ loadHealth = fetchHealth, now = systemClock }: AppProps) {
         </button>
       </section>
       <p className="note">
-        This release installs the GGTV service and shows that it is healthy. Connecting to Jellyfin and building channels
-        come in later releases.
+        This release installs the GGTV service and shows that it is healthy. Connecting to Jellyfin and building
+        channels come in later releases.
       </p>
     </main>
   );

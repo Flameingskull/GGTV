@@ -65,7 +65,11 @@ describe('runMigrations', () => {
     const db = new Database(dbPath);
     runMigrations(db, [first]);
     db.prepare('INSERT INTO shows (title) VALUES (?)').run('Andor');
-    const broken: Migration = { version: 2, name: 'broken', sql: 'ALTER TABLE shows ADD COLUMN year INTEGER; NOT SQL;' };
+    const broken: Migration = {
+      version: 2,
+      name: 'broken',
+      sql: 'ALTER TABLE shows ADD COLUMN year INTEGER; NOT SQL;',
+    };
     expect(() => runMigrations(db, [first, broken])).toThrow();
     expect(versions(db)).toEqual([1]);
     const columns = db.prepare('PRAGMA table_info(shows)').all() as { name: string }[];
@@ -122,7 +126,9 @@ describe('runMigrations', () => {
     };
     expect(runMigrations(db, [channels, items, rebuild])).toEqual([3]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM items').get()).toEqual({ n: 2 });
-    expect(db.prepare('SELECT id, name, number FROM channels').all()).toEqual([{ id: 1, name: 'Comedy', number: null }]);
+    expect(db.prepare('SELECT id, name, number FROM channels').all()).toEqual([
+      { id: 1, name: 'Comedy', number: null },
+    ]);
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
     db.close();
   });

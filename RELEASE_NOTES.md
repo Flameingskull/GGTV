@@ -1,41 +1,41 @@
 ## Overview
 
-This is GGTV's first release: the foundation the channel service is built on. GGTV now runs as a single container
-beside Jellyfin, keeps its data safely in one file, and every release from now on ships a ready-to-run image and
-compose file. It doesn't connect to Jellyfin or make channels yet: those come in the next releases.
+This release lays the ground for GGTV's channels. It adds the one connection through which GGTV talks to Jellyfin,
+and a test mode that checks the design's biggest open question: whether Jellyfin's Live TV will play a channel that
+GGTV stitches together from Jellyfin's own video. Nothing changes for a normal install: the test mode is off unless
+you turn it on, and there are still no channels to create.
 
 ## What's new
 
-- **GGTV runs as one container beside Jellyfin.** Open `http://<your server>:8410` to see what GGTV is and whether
-  its server is running, with its version, the time it last checked, and a **Check again** button. If the server
-  doesn't answer within 10 seconds, the page says so plainly instead of waiting forever, and it checks again when you
-  come back to the tab.
-- **Your data lives in one file, `/data/ggtv.db`.** GGTV brings it up to date safely on every start: each change runs
-  once, keeps every existing record, and a change that fails leaves the file exactly as it was. A database from a
-  newer GGTV is never touched by an older one.
-- **A health check that tells the truth.** `/healthz` and Docker's health status now report a problem when GGTV can't
-  actually read and write its database (a full disk, a read-only folder or a locked file), not just when the server
-  is up.
-- **Every release publishes the container image** on GitHub's registry as `ghcr.io/flameingskull/ggtv`, tagged with
-  its version and as `latest`.
-- **Every release has a ready `docker-compose.yml`**, pinned to that release, that runs GGTV beside Jellyfin on port
-  8410 with its data in `./ggtv-data`.
+- **A Jellyfin connection built for upgrades.** Every call GGTV will make to Jellyfin (sign-in, libraries, Next Up,
+  watch state, sessions, playlists, the Live TV tuner and guide, scheduled tasks) goes through one checked
+  connection, tested against recorded answers from Jellyfin 12.4.0. If a Jellyfin update changes one of those
+  answers, GGTV's tests fail instead of a channel quietly going wrong. GGTV's API key is sent in a header and never
+  written to the log.
+- **Watch state can be put back.** Marking an episode watched can be undone exactly, including its play count,
+  position and last-played date, which the channels' undo will use.
+- **A feasibility test mode, for testing only.** With `GGTV_SPIKE=1` and the `GGTV_SPIKE_*` settings, GGTV offers one
+  test channel at `/spike/channels.m3u`, its guide at `/spike/guide.xml` and a live stream at `/spike/channel.m3u8`
+  that plays two episodes back to back from Jellyfin's own segments. Every request is logged with its time, address
+  and caller, so the test can show how Jellyfin and each client use them.
 
 ## Improved
 
-- The container's log stays small: health checks aren't logged, query strings are never written to the log, and the
-  compose file keeps at most three 10 MB log files.
-- If GGTV can't take ownership of its data folder (for example a read-only or network share), it stops with a clear
-  message saying what to change, instead of restarting silently.
-- Screen readers announce each check's progress and result, and the **Check again** button keeps keyboard focus
-  while a check runs.
+- The GGTV image is built on one exact Node.js 22 release (22.23.5), so the same version always builds the same
+  image, and newer Node.js 22 releases arrive as reviewed updates. (#75)
+- Long lists of items are sent to Jellyfin in batches, so no request grows too long for a web server to accept.
+- New playlists are private unless asked otherwise, and changing a registered tuner or guide keeps the settings an
+  admin set on it in Jellyfin.
+- Every build now checks the code's formatting, and the release record notes a failed packaging or publishing step
+  as a failure. (#77, #79)
 
 ## Known limitations
 
-- This release is the foundation only: it doesn't connect to Jellyfin or create channels yet.
+- The test mode's stream playlist contains the Jellyfin API key in every segment address, and it answers anyone on
+  your network. Use it only with a dedicated key, and turn it off when the test is done; GGTV says so in its log when
+  it starts with the test mode on. How the real channels will protect the key is tracked in #92.
+- The Jellyfin connection has been tested against Jellyfin 12.4.0 only. Support for earlier versions is tracked in
+  #90.
+- If one entry in a list Jellyfin returns is malformed, the whole list is refused for now (#91).
 - While the repository is private, run `docker login ghcr.io` (with a GitHub token that can read packages) before the
   first pull.
-- The compose file joins a Docker network named `jellyfin`. If your Jellyfin uses host networking or another network
-  name, change the `networks` lines before starting it (a lasting choice is tracked in #72).
-- The image is built for x86-64 (amd64) hosts only for now (#74).
-- Keep `./ggtv-data` on a local disk, not a network share.
