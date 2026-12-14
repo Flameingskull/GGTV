@@ -2,7 +2,7 @@
 # ghcr.io/flameingskull/ggtv are identifiers existing installs depend on: never change them (standing rule 1).
 # No media mount, GPU or ffmpeg: Jellyfin delivers all media.
 
-FROM node:22.23.5-bookworm-slim AS build
+FROM node:22.24.0-bookworm-slim AS build
 WORKDIR /app
 # better-sqlite3 normally downloads a prebuilt binary; these tools let it compile when none matches.
 RUN apt-get update \
@@ -17,7 +17,7 @@ COPY server/ server/
 COPY web/ web/
 RUN npm run build && npm prune --omit=dev
 
-FROM node:22.23.5-bookworm-slim
+FROM node:22.24.0-bookworm-slim
 ARG VERSION=0.0.0-dev
 LABEL org.opencontainers.image.title="GGTV" \
   org.opencontainers.image.description="Continuation channels for Jellyfin" \
