@@ -3,7 +3,8 @@
 > No full audit yet: rows from build gates only.
 > Audited 2026-12-06 against 0.1.2 (commit 5da0142). Files read in full: 27 of 27.
 > Build gate 0.1.2: 49 functions checked.
-> Results: 40 Proved, 1 Read OK, 0 Fails, 6 Gap, 2 Not checked.
+> Build gate 0.1.3: 3 functions checked.
+> Results: 40 Proved, 2 Read OK, 0 Fails, 6 Gap, 2 Not checked.
 
 ## Files
 
@@ -80,8 +81,9 @@
 | getScheduledTasks | Every task with state, progress and last result | server/src/jellyfin/tasks.ts:42 | Proved | tasks.test.ts describe "getScheduledTasks" | |
 | startScheduledTask | Starts the task, sent once | server/src/jellyfin/tasks.ts:47 | Proved | tasks.test.ts describe "startScheduledTask" | |
 | refreshGuide | Finds RefreshGuide by key and starts it; none is a contract error starting nothing | server/src/jellyfin/tasks.ts:52 | Proved | tasks.test.ts describe "refreshGuide" | |
-| isSupportedVersion | True for 10.9.0 and later, false otherwise | server/src/jellyfin/version.ts:7 | Proved | version.test.ts describe "isSupportedVersion" | |
-| Supported from Jellyfin 10.9 | Claim backed by 10.9 fixtures; older servers refused | server/src/jellyfin/version.ts:1 | Gap | Fixtures are 12.4.0 only; `isSupportedVersion` has no caller outside the live test. Gate finding F6 | #90 |
+| isSupportedVersion | True for 12.4.0 (SUPPORTED_FROM) and later; false for older versions and text that isn't a version | server/src/jellyfin/version.ts:17 | Proved | version.test.ts describe "isSupportedVersion" (accepts 12.4.0, ' 12.4.0 ', 12.4.1, 12.5.0, 12.10.0, 13.0.0; refuses 12.3.9, 11.99.99, 10.11.0, 10.9.0, '', 'unknown', '12.4'). By hand: 12.10.0 vs floor 12.4.0, major equal, minor 10 > 4, true. A pre-release suffix ('12.4.0-rc1') counts as 12.4.0. Gate 0.1.3 | |
+| Supported from Jellyfin 12.4.0 | The supported-from version is one the recorded fixtures prove | server/src/jellyfin/version.ts:4 | Read OK | SUPPORTED_FROM = PROVEN_AGAINST = '12.4.0' (version.test.ts "supports from the proven version"); fixtures.ts header and fixtures/system-info.json say 12.4.0, asserted by auth.test.ts describe "getSystemInfo". No test ties the constant to the fixture's Version field. Gate 0.1.3 (#90) | |
+| Older Jellyfin servers refused | A server before 12.4.0 is refused, not left half-working | server/src/jellyfin/version.ts:1-3 | Gap | `isSupportedVersion` and `getSystemInfo` have no caller outside tests (live.test.ts, auth.test.ts); the comment now says the connection check (#52) is to refuse, which isn't built. Gate 0.1.3 finding F3 | #52 |
 | markPlayed | Marks played for the user, optional date, sent once; no body is a contract error | server/src/jellyfin/watch-state.ts:27 | Proved | watch-state.test.ts describe "markPlayed" | |
 | markUnplayed (request) | DELETE for the user, sent once, reads the user data | server/src/jellyfin/watch-state.ts:38 | Proved | watch-state.test.ts describe "markUnplayed" | |
 | Undo of markPlayed | Restores the exact prior progress | server/src/jellyfin/watch-state.ts:37 | Gap | Documented as "the undo of markPlayed", but Jellyfin's mark-unplayed clears play count, position and last-played date; no restore function. Gate finding F2 | #13 |
