@@ -171,6 +171,13 @@ try {
                     $new = (New-Object IO.StreamReader($fs)).ReadToEnd()
                     $errors = @([regex]::Matches($new, 'message="stream error".*?error\.error="([^"]{0,200})'))
                     if ($errors.Count -ge 3) { $modelError = $errors[-1].Groups[1].Value; break }
+                    # A model stuck repeating one tool call (0.1.2: one glob 934 times in 20 min) never ends on its
+                    # own; stop it once the last 20 tool calls are all the same tool and pattern (#87).
+                    $calls = @([regex]::Matches($new, 'message=evaluated permission=(\S+) pattern=(.*?) action\.') |
+                        ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value)" })
+                    if ($calls.Count -ge 20 -and @($calls[-20..-1] | Sort-Object -Unique).Count -eq 1) {
+                        $status = "stopped: the model repeated one tool call ($($calls[-1])) 20 times"; break
+                    }
                 }
             } finally { $fs.Dispose() }
         }
