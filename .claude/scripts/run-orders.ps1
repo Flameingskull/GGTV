@@ -222,6 +222,9 @@ try {
                 $line = $_ -replace '\([^)]*\)', ''
                 if ($line -match '^\s*-?\s*\[ \]') { $true }
                 elseif ($line -match '^\s*-?\s*\[[xX]\]') { $false }   # a ticked box is a yes, whatever its words say
+                # An item answered at its end ("No import added; nothing else changed - yes") is judged by that answer,
+                # not by a "No" that starts the item's own words (found in an earlier project).
+                elseif ($line -match '(?i)\s[-–—]\s*(yes|no)\b[.!]?\s*$') { $Matches[1] -eq 'no' }
                 elseif ($line -match ':\s*([^:]*)$') { $Matches[1].Trim() -match '(?i)^no\b' }
                 # The answer at the end decides first: "- No other file changed. yes" is a yes (found in 0.1.1).
                 elseif ($line -match '(?i)\byes[,.]?\s*$') { $false }
