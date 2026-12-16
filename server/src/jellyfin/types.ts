@@ -1,5 +1,5 @@
-// The Jellyfin shapes GGTV relies on, shared by the client's endpoint modules (#13). Supported from Jellyfin 10.9,
-// proven against 12.4.0. Each is read by a parser in parse.ts that fails with a contract error when a field the code
+// The Jellyfin shapes GGTV relies on, shared by the client's endpoint modules (#13). Supported from Jellyfin 12.4.0,
+// and proven against it. Each is read by a parser in parse.ts that fails with a contract error when a field the code
 // relies on is missing. Jellyfin's PascalCase names become camelCase here; dates stay Jellyfin's ISO 8601 text.
 
 /** Jellyfin counts time in ticks: 10,000,000 ticks are one second. */
