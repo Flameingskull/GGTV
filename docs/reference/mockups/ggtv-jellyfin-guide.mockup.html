@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  /* Approximates Jellyfin web's Live TV guide (dark theme) to show how GGTV channels present. Not a replica. */
+  :root { --bg:#101010; --panel:#1c1c1c; --cell:#262626; --cell2:#2f2f2f; --line:#0d0d0d; --text:#eee; --muted:#9a9a9a; --jf:#00a4dc; --fav:#e8b323; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.35 "Noto Sans", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  .note { max-width:1180px; margin:18px auto 6px; color:#bbb; font-size:13px; padding:0 18px; }
+  .note b { color:#fff; }
+  .frame { max-width:1180px; margin:10px auto 26px; border:1px solid #333; border-radius:10px; overflow:hidden; }
+  .bar { display:flex; align-items:center; gap:22px; padding:10px 18px; background:#181818; }
+  .bar .tabs span { margin-right:18px; color:var(--muted); } .bar .tabs span.on { color:#fff; border-bottom:2px solid var(--jf); padding-bottom:8px; }
+  .bar .user { margin-left:auto; color:var(--muted); }
+  .filters { display:flex; gap:8px; padding:8px 18px; background:#151515; border-bottom:1px solid #222; font-size:12px; color:var(--muted); align-items:center; }
+  .filters .f { border:1px solid #333; border-radius:4px; padding:3px 9px; } .filters .f.on { border-color:var(--jf); color:#fff; }
+  .grid { display:grid; grid-template-columns:200px repeat(6, 1fr); }
+  .hdr { background:#181818; color:var(--muted); padding:6px 8px; font-size:12px; border-bottom:1px solid #222; }
+  .ch { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--panel); border-bottom:1px solid var(--line); height:58px; }
+  .ch .n { width:34px; text-align:right; font-weight:700; color:#ddd; }
+  .ch .logo { width:46px; height:28px; border-radius:4px; display:grid; place-items:center; font-size:10px; font-weight:800; color:#fff; }
+  .ch .nm { font-size:12px; color:#ccc; line-height:1.2; }
+  .ch .star { color:var(--fav); font-size:13px; margin-left:auto; }
+  .p { background:var(--cell); border-left:2px solid var(--line); border-bottom:1px solid var(--line); padding:6px 8px; height:58px; overflow:hidden; font-size:12px; }
+  .p:nth-child(odd) { background:var(--cell2); }
+  .p b { display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .p span { color:var(--muted); }
+  .p.now { box-shadow:inset 3px 0 0 var(--jf); }
+  .tag { font-size:9px; background:#2a6f2a; color:#fff; padding:0 4px; border-radius:2px; margin-left:4px; }
+  .tag.re { background:#555; }
+  .band { grid-column:1/-1; background:#0b0b0b; color:#777; font-size:11px; padding:4px 10px; letter-spacing:1px; text-transform:uppercase; }
+  .s2 { grid-column:span 2; } .s3 { grid-column:span 3; } .s4 { grid-column:span 4; }
+  .dim .ch, .dim .p { opacity:.55; }
+  h2 { max-width:1180px; margin:26px auto 0; padding:0 18px; font-size:16px; }
+</style>
+</head>
+<body>
+
+<h2>A. Default (D3): number bands + favourites. Signed in as Sam, Jellyfin web, "favourite channels first" on</h2>
+<div class="note">Sam's own channels (201-206) are favourites for Sam, so they sort first. Shared channels (1-99) and Alex's channels (101-199) still appear below: web and Android TV sort favourites, they don't hide. In Moonfin, the Favourites filter would show only the top block. Each channel's now/next is that channel's owner's queue; shared channels show the signed-in viewer's.</div>
+<div class="frame">
+  <div class="bar"><b>Live TV</b><div class="tabs"><span>Programs</span><span class="on">Guide</span><span>Channels</span><span>Recordings</span></div><div class="user">Sam</div></div>
+  <div class="filters">Categories: <span class="f on">All</span><span class="f">Movies</span><span class="f">Series</span><span class="f">Kids</span><span class="f">News</span><span class="f">Sports</span></div>
+  <div class="grid">
+    <div class="hdr">Mon 14 Dec</div><div class="hdr">20:30</div><div class="hdr">21:00</div><div class="hdr">21:30</div><div class="hdr">22:00</div><div class="hdr">22:30</div><div class="hdr">23:00</div>
+
+    <div class="band">Favourites (Sam's channels, 201-299) · annotation, not shown by Jellyfin</div>
+    <div class="ch"><span class="n">201</span><span class="logo" style="background:#2e7d8a">NEXT</span><span class="nm">Keep Watching</span><span class="star">★</span></div>
+    <div class="p now s2"><b>Night Shift</b><span>S04E09 · Overtime</span></div><div class="p s2"><b>Penny Lane</b><span>S03E02 · Change</span></div><div class="p s2"><b>Coastline</b><span>S02E04 · Low Tide</span></div>
+    <div class="ch"><span class="n">202</span><span class="logo" style="background:#c08a2e">NEW</span><span class="nm">Something New</span><span class="star">★</span></div>
+    <div class="p now s2"><b>Brass Tacks</b><span>S01E01 · Pilot<span class="tag">NEW</span></span></div><div class="p s2"><b>Brass Tacks</b><span>S01E02 · Seconds</span></div><div class="p s2"><b>Little Hours</b><span>S01E01 · Dawn<span class="tag">NEW</span></span></div>
+    <div class="ch"><span class="n">203</span><span class="logo" style="background:#2e8b57">BRIT</span><span class="nm">British Comedy</span><span class="star">★</span></div>
+    <div class="p now"><b>The Harbour</b><span>S01E03</span></div><div class="p"><b>Night Shift</b><span>S04E10</span></div><div class="p"><b>Coastline</b><span>S02E05</span></div><div class="p"><b>Brass Tacks</b><span>S01E01<span class="tag">NEW</span></span></div><div class="p"><b>The Harbour</b><span>S01E04</span></div><div class="p"><b>Penny Lane</b><span>S03E03</span></div>
+    <div class="ch"><span class="n">204</span><span class="logo" style="background:#6c4bd8">AGAIN</span><span class="nm">Rewatch</span><span class="star">★</span></div>
+    <div class="p now s2"><b>Old Town</b><span>S01E07 · Undertow<span class="tag re">REPEAT</span></span></div><div class="p s2"><b>Old Town</b><span>S01E08 · Breakwater<span class="tag re">REPEAT</span></span></div><div class="p s2"><b>Fernhill</b><span>S02E01<span class="tag re">REPEAT</span></span></div>
+
+    <div class="band">Shared (1-99) · annotation, not shown by Jellyfin</div>
+    <div class="ch"><span class="n">1</span><span class="logo" style="background:#7a4fd6">FAM</span><span class="nm">Family Favourites</span></div>
+    <div class="p now s2"><b>Coastline</b><span>S02E04 · Low Tide</span></div><div class="p s2"><b>Puddle Jumpers</b><span>S01E06</span></div><div class="p s2"><b>Coastline</b><span>S02E05</span></div>
+    <div class="ch"><span class="n">2</span><span class="logo" style="background:#c0497a">FILM</span><span class="nm">Film Night</span></div>
+    <div class="p now s3"><b>The Long Road</b><span>Film · 2019</span></div><div class="p s3"><b>Far Shore</b><span>Film · 2022</span></div>
+
+    <div class="band">Other people's channels (Alex, 101-199) · annotation, not shown by Jellyfin</div>
+    <div class="ch dim"><span class="n">101</span><span class="logo" style="background:#555">NEXT</span><span class="nm">Alex · Keep Watching</span></div>
+    <div class="p dim s2"><b>Station Road</b><span>S01E05</span></div><div class="p dim s2"><b>Iron Tide</b><span>S02E01</span></div><div class="p dim s2"><b>Ledger</b><span>S01E09</span></div>
+    <div class="ch dim"><span class="n">102</span><span class="logo" style="background:#555">DOCS</span><span class="nm">Alex · Docs</span></div>
+    <div class="p dim s3"><b>Deep Blue Atlas</b><span>S01E02</span></div><div class="p dim s3"><b>Salt Roads</b><span>S01E01</span></div>
+  </div>
+</div>
+
+<h2>B. Opt-in per-user hiding (only if build 3's test proves it). Same guide, signed in as Sam</h2>
+<div class="note">Each channel carries an owner tag and Sam's Jellyfin account blocks other owners' tags, so Alex's channels (101-199) aren't in Sam's guide in any app. Shared channels stay. Set up once, asked in the setup wizard: <b>"Should people in the house see each other's channels?"</b> (default: no, if available).</div>
+<div class="frame">
+  <div class="bar"><b>Live TV</b><div class="tabs"><span>Programs</span><span class="on">Guide</span><span>Channels</span><span>Recordings</span></div><div class="user">Sam</div></div>
+  <div class="grid">
+    <div class="hdr">Mon 14 Dec</div><div class="hdr">20:30</div><div class="hdr">21:00</div><div class="hdr">21:30</div><div class="hdr">22:00</div><div class="hdr">22:30</div><div class="hdr">23:00</div>
+    <div class="ch"><span class="n">1</span><span class="logo" style="background:#7a4fd6">FAM</span><span class="nm">Family Favourites</span></div>
+    <div class="p now s2"><b>Coastline</b><span>S02E04 · Low Tide</span></div><div class="p s2"><b>Puddle Jumpers</b><span>S01E06</span></div><div class="p s2"><b>Coastline</b><span>S02E05</span></div>
+    <div class="ch"><span class="n">2</span><span class="logo" style="background:#c0497a">FILM</span><span class="nm">Film Night</span></div>
+    <div class="p now s3"><b>The Long Road</b><span>Film · 2019</span></div><div class="p s3"><b>Far Shore</b><span>Film · 2022</span></div>
+    <div class="ch"><span class="n">201</span><span class="logo" style="background:#2e7d8a">NEXT</span><span class="nm">Keep Watching</span><span class="star">★</span></div>
+    <div class="p now s2"><b>Night Shift</b><span>S04E09 · Overtime</span></div><div class="p s2"><b>Penny Lane</b><span>S03E02 · Change</span></div><div class="p s2"><b>Coastline</b><span>S02E04 · Low Tide</span></div>
+    <div class="ch"><span class="n">202</span><span class="logo" style="background:#c08a2e">NEW</span><span class="nm">Something New</span><span class="star">★</span></div>
+    <div class="p now s2"><b>Brass Tacks</b><span>S01E01 · Pilot<span class="tag">NEW</span></span></div><div class="p s2"><b>Brass Tacks</b><span>S01E02 · Seconds</span></div><div class="p s2"><b>Little Hours</b><span>S01E01<span class="tag">NEW</span></span></div>
+    <div class="ch"><span class="n">203</span><span class="logo" style="background:#2e8b57">BRIT</span><span class="nm">British Comedy</span><span class="star">★</span></div>
+    <div class="p now"><b>The Harbour</b><span>S01E03</span></div><div class="p"><b>Night Shift</b><span>S04E10</span></div><div class="p"><b>Coastline</b><span>S02E05</span></div><div class="p"><b>Brass Tacks</b><span>S01E01</span></div><div class="p"><b>The Harbour</b><span>S01E04</span></div><div class="p"><b>Penny Lane</b><span>S03E03</span></div>
+    <div class="ch"><span class="n">204</span><span class="logo" style="background:#6c4bd8">AGAIN</span><span class="nm">Rewatch</span><span class="star">★</span></div>
+    <div class="p now s2"><b>Old Town</b><span>S01E07<span class="tag re">REPEAT</span></span></div><div class="p s2"><b>Old Town</b><span>S01E08<span class="tag re">REPEAT</span></span></div><div class="p s2"><b>Fernhill</b><span>S02E01<span class="tag re">REPEAT</span></span></div>
+  </div>
+</div>
+<div class="note">XMLTV per programme: real series name, episode title, SxxEyy, synopsis and artwork; <code>&lt;category&gt;</code> from the channel's guide category (Series, Movie, Kids...) so the category filters work; first airing on Start fresh / New arrivals carries <code>&lt;new/&gt;</code>; Rewatch carries <code>&lt;previously-shown/&gt;</code> (REPEAT badge).</div>
+</body>
+</html>

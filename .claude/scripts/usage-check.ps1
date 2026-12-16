@@ -8,7 +8,7 @@
   -MaxPercent is 100 minus the job's expected cost minus the reserve (safe-build, "Budget rules"). Typical costs from
   0.1.2 (five-hour %, Opus): a gate auditor 10-15, a Design or Fix job writing many orders 10-20, a Review 3-6.
 #>
-param([int]$MaxPercent = 70)
+param([int]$MaxPercent = 80)  # default cap raised from 70 by the owner, 2026-12-15
 $ErrorActionPreference = 'Stop'
 $hook  = Join-Path $HOME '.claude/hooks/UpdateCounts.hook.ts'
 $cache = Join-Path $HOME '.claude/LIFEOS/MEMORY/STATE/usage-cache.json'

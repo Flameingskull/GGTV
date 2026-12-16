@@ -130,7 +130,8 @@ Owner decisions about what GGTV is and how it behaves, dated, one short paragrap
 
 - **2026-11-26, purpose (design, "Summary", "Goals and non-goals").** GGTV gives each viewer continuation channels:
   only started-but-unfinished content, in strict order, advancing only while someone watches. Not broadcast, no
-  recommendations of unstarted content, no recording or DVR. After setup it needs no human input.
+  recommendations of unstarted content, no recording or DVR. After setup it needs no human input. (Extended by
+  design v2, 2026-12-15, below.)
 - **2026-11-26, acceptance criteria.** The four requirement blocks (`docs/reference/2026-11-26-requirements.md`) are the
   acceptance criteria. Where the design narrows them, the design decides, and the narrowed part is an open issue.
 - **2026-11-26, Jellyfin delivers all media (design, "How a channel is presented to Jellyfin").** GGTV never stores,
@@ -151,6 +152,35 @@ Owner decisions about what GGTV is and how it behaves, dated, one short paragrap
   features fed by GGTV's channel numbers and guide data, and are checked in the client matrix.
 - **2026-11-26, deferred from v1 (design).** Between-episode idents and an "off air" card would mean GGTV producing
   video, so v1 leaves out idents and hides empty channels. Both are open `needs-info` issues with options.
+- **2026-12-15, design v2: the channel builder (`docs/reference/2026-12-15-design-v2.md`, approved).** v2 extends the
+  2026-11-26 design, which stays the baseline. Continuation channels become one kind among several: each user builds
+  any number of channels from their own media. Two baseline rules change: "started content only" now applies to the
+  Keep watching mode only, and the non-goal becomes "no recommendations GGTV invents: every pool comes from the user's
+  own rules, lists and libraries". The delivery layer (stitched HLS, M3U tuner, XMLTV, mirrors) is unchanged.
+- **2026-12-15, source modes on one engine (v2 D1).** Every channel has ordered sources, each with a mode: Keep
+  watching (the default, today's baseline), Start fresh, New arrivals, Rewatch, Watchlist (Favourites, KefinTweaks
+  Likes, a playlist, a collection, available Jellyseerr requests) and Whole library. The first source whose pool holds
+  a series owns it. Strict per-series order, watch-state protection, and gating every output for the person who sees
+  it hold in every mode.
+- **2026-12-15, rewatch and the progress record (v2 D2).** Rewatch uses Jellyfin's own Next Up with rewatching; GGTV
+  re-marks each rewatched episode played with an absolute, journalled write. GGTV also keeps a progress record as a
+  backup that syncing can only raise, with restore that merges and never takes anything back. This replaces the
+  baseline's "GGTV never keeps a watch history of its own". Queues are still computed from Jellyfin.
+- **2026-12-15, a clean guide (v2 D3).** Shared channels 1-99, each user the next hundred-band, numbers frozen and
+  renumbered only by a confirmed, logged move. If another tuner already holds those numbers, setup proposes a free
+  base. GGTV favourites each user's own channels. Real per-user hiding is opt-in, only if #15 proves it hides
+  programmes too.
+- **2026-12-15, fresh and new channels (v2 D4).** Stable seeded order, slates of 3, blocks of 2. Pool changes only
+  join the end of the stored guide lock (default 12 h); the viewer's own watching still re-projects from now.
+- **2026-12-15, channel imagery and clip breaks, no overlays (v2 D5).** Logos are picked from artwork, uploaded or
+  generated. Clip breaks between blocks come from GGTV uploads (one clips folder scanned by a "GGTV clips" Jellyfin
+  library) or any Jellyfin library, and Jellyfin delivers them. No playback overlays: GGTV never re-encodes video.
+- **2026-12-15, "When it was made" (v2 D6).** A filter by original publication date (decade, range, before, after,
+  last N calendar years), combinable with everything; series by first air date, or by each episode's air date per
+  channel.
+- **2026-12-15, identifiers v2 freezes before they ship.** Added to `protected` by the build that ships each one:
+  `tvg-id`, mirror playlist ids, the channel logo URL pattern, the clips path `/clips`, the channel number base and
+  band size, and the progress record's storage format.
 
 Two principles carry over from the owner's earlier project (the build skills apply them at every step,
 `.claude/skills/build-core/SKILL.md`):
@@ -255,6 +285,8 @@ Other commands: `/function-audit` and `/code-audit` (the owner's full audits), `
 file and proposes moving task-specific sections into skills; local only).
 
 **Don't ask before carrying out a given task (owner, 2026-11-27).** Edits, script runs, commits, check-branch pushes and the other steps of a task or command the owner gave (a build, an audit, a requested change) are done without asking for confirmation, and reported. Only genuine owner decisions (what to build, product choices) are asked. Same rule in GGTV and FitLens.
+
+**Workflow parity (owner, 2026-12-15).** Every change to the development workflow (`.claude/` agents, skills, scripts and templates, the workflow rules in `CLAUDE.md`, `AGENTS.md`, `opencode.json`) is made in GGTV and FitLens in the same session, adapted only where the stack differs, and reported for both. Same rule in GGTV and FitLens.
 
 ## Releases
 

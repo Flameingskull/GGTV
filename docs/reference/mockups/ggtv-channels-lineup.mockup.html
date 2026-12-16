@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  :root { --bg:#12141a; --panel:#1b1e27; --panel2:#232735; --line:#2e3344; --text:#e8eaf0; --muted:#9aa1b5; --accent:#5b8cff; --ok:#3fbf7f; --warn:#e0a63a; --off:#6b7186; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:28px; padding:14px 28px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .brand { font-weight:700; font-size:18px; letter-spacing:.5px; }
+  .brand span { color:var(--accent); }
+  nav a { color:var(--muted); text-decoration:none; margin-right:20px; }
+  nav a.on { color:var(--text); border-bottom:2px solid var(--accent); padding-bottom:12px; }
+  .who { margin-left:auto; color:var(--muted); }
+  main { max-width:1100px; margin:24px auto; padding:0 24px; }
+  .top { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+  h1 { font-size:22px; margin:0; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 16px; font-weight:600; }
+  .btn.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  .spacer { flex:1; }
+  .note { color:var(--muted); margin:0 0 22px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:26px 0 8px; display:flex; gap:10px; align-items:baseline; }
+  h2 small { text-transform:none; letter-spacing:0; font-weight:400; }
+  .list { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .row { display:grid; grid-template-columns:22px 52px 56px 1fr 220px 200px 28px; align-items:center; gap:14px; padding:12px 16px; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .grip { color:var(--off); cursor:grab; font-size:16px; }
+  .num { font-variant-numeric:tabular-nums; font-size:20px; font-weight:700; text-align:right; }
+  .logo { width:56px; height:36px; border-radius:6px; display:grid; place-items:center; font-weight:800; font-size:12px; color:#fff; }
+  .name { font-weight:600; }
+  .sentence { color:var(--muted); font-size:13px; }
+  .status { font-size:13px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+  .toggles { display:flex; gap:8px; }
+  .chip { font-size:11px; border:1px solid var(--line); border-radius:999px; padding:2px 8px; color:var(--muted); }
+  .chip.on { border-color:var(--accent); color:var(--accent); }
+  .more { color:var(--muted); text-align:center; }
+  .row.hidden .num, .row.hidden .name { color:var(--off); }
+  .why { color:var(--warn); font-size:12px; text-decoration:underline; }
+  .drop { height:3px; background:var(--accent); margin:0 16px; border-radius:2px; }
+  .row.dragging { background:var(--panel2); box-shadow:0 6px 18px #0008; }
+  .empty { padding:28px; text-align:center; color:var(--muted); }
+  .footer { display:flex; gap:10px; margin-top:22px; }
+  .banner { background:#1d2638; border:1px solid #2f4470; color:#c7d6ff; border-radius:10px; padding:10px 14px; font-size:13px; margin-bottom:6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">GG<span>TV</span></div>
+  <nav><a class="on">Channels</a><a>Status</a><a>Activity</a><a>Progress</a><a>Settings</a><a>System</a></nav>
+  <div class="who">Sam · Mon 14 Dec, 20:41</div>
+</header>
+<main>
+  <div class="top">
+    <h1>Channels</h1>
+    <div class="spacer"></div>
+    <button class="btn ghost">Import</button>
+    <button class="btn ghost">Export</button>
+    <button class="btn">+ New channel</button>
+  </div>
+  <p class="note">These are the channels you'll see in Jellyfin's Live TV guide. Watch them in your Jellyfin app; this page only sets them up.</p>
+
+  <div class="banner">Your channels are 201 to 299. They're your favourites in Jellyfin, so most apps list them first. Everyone in the house can still see them.</div>
+
+  <h2>Shared with the household <small>1 to 99 · set up by an admin</small></h2>
+  <div class="list">
+    <div class="row">
+      <div class="grip"></div><div class="num">1</div>
+      <div class="logo" style="background:#7a4fd6">FAM</div>
+      <div><div class="name">Family Favourites</div><div class="sentence">The next episode of every series you've started, Kids and Family only, one at a time.</div></div>
+      <div class="status"><span class="dot" style="background:var(--ok)"></span>For you: <b>Coastline</b> S02E04</div>
+      <div class="toggles"><span class="chip on">Shared</span></div>
+      <div class="more">⋯</div>
+    </div>
+    <div class="row">
+      <div class="grip"></div><div class="num">2</div>
+      <div class="logo" style="background:#c0497a">FILM</div>
+      <div><div class="name">Film Night</div><div class="sentence">Films on your watchlist, then the next film of collections you've started.</div></div>
+      <div class="status"><span class="dot" style="background:var(--ok)"></span>For you: <b>The Long Road</b></div>
+      <div class="toggles"><span class="chip on">Shared</span><span class="chip" title="Hide this shared channel from my guide">Hide</span></div>
+      <div class="more">⋯</div>
+    </div>
+  </div>
+
+  <h2>My channels <small>201 to 299 · drag to move a channel; you confirm any number change</small></h2>
+  <div class="list">
+    <div class="row">
+      <div class="grip">⋮⋮</div><div class="num">201</div>
+      <div class="logo" style="background:#2e7d8a">NEXT</div>
+      <div><div class="name">Keep Watching</div><div class="sentence">The next episode of every series I've started, one at a time, most recently watched first.</div></div>
+      <div class="status"><span class="dot" style="background:var(--ok)"></span>On now: <b>Night Shift</b> S04E09</div>
+      <div class="toggles"><span class="chip on">✓ Also as a playlist</span><span class="chip on">✓ In the guide</span></div>
+      <div class="more">⋯</div>
+    </div>
+    <div class="row dragging">
+      <div class="grip">⋮⋮</div><div class="num">202</div>
+      <div class="logo" style="background:#c08a2e">NEW</div>
+      <div><div class="name">Something New</div><div class="sentence">3 series I haven't started, mixed up, 2 episodes each; ones I start here stay until I finish them.</div></div>
+      <div class="status"><span class="dot" style="background:var(--ok)"></span>Next: <b>Brass Tacks</b> S01E01</div>
+      <div class="toggles"><span class="chip">Also as a playlist</span><span class="chip on">✓ In the guide</span></div>
+      <div class="more">⋯</div>
+    </div>
+    <div class="drop"></div>
+    <div style="margin:8px 16px;padding:10px 14px;background:#1d2638;border:1px solid #2f4470;border-radius:8px;font-size:13px;color:#c7d6ff">Move <b>Something New</b> to 203? <b>Something New</b> and <b>British Comedy</b> swap numbers (202 and 203) in everyone's guide. <span style="margin-left:12px;padding:4px 10px;background:#5b8cff;color:#fff;border-radius:6px">Move</span> <span style="margin-left:6px">Cancel</span></div>
+    <div class="row">
+      <div class="grip">⋮⋮</div><div class="num">203</div>
+      <div class="logo" style="background:#2e8b57">BRIT</div>
+      <div><div class="name">British Comedy</div><div class="sentence">The next episode of British comedy series I've started, mostly, with something added in the last 14 days every fourth turn.</div></div>
+      <div class="status"><span class="dot" style="background:var(--ok)"></span>Next: <b>The Harbour</b> S01E03</div>
+      <div class="toggles"><span class="chip on">✓ Also as a playlist</span><span class="chip on">✓ In the guide</span></div>
+      <div class="more">⋯</div>
+    </div>
+    <div class="row">
+      <div class="grip">⋮⋮</div><div class="num">204</div>
+      <div class="logo" style="background:#6c4bd8">AGAIN</div>
+      <div><div class="name">Rewatch</div><div class="sentence">Series I've finished, from where I last rewatched, 2 episodes each, starting again after the finale. Watching them elsewhere moves my place.</div></div>
+      <div class="status"><span class="dot" style="background:var(--ok)"></span>Next: <b>Old Town</b> S01E07 (2nd time)</div>
+      <div class="toggles"><span class="chip">Also as a playlist</span><span class="chip on">✓ In the guide</span></div>
+      <div class="more">⋯</div>
+    </div>
+    <div class="row hidden">
+      <div class="grip">⋮⋮</div><div class="num">205</div>
+      <div class="logo" style="background:#3a3f52">JP</div>
+      <div><div class="name">Anime</div><div class="sentence">The next episode of Japanese animation I've started, one at a time.</div></div>
+      <div class="status"><span class="dot" style="background:var(--off)"></span>Not in the guide right now: nothing left to play<br><span class="why">Why is this empty?</span></div>
+      <div class="toggles"><span class="chip">Also as a playlist</span><span class="chip on">✓ In the guide</span></div>
+      <div class="more">⋯</div>
+    </div>
+    <div class="row hidden">
+      <div class="grip">⋮⋮</div><div class="num">206</div>
+      <div class="logo" style="background:#3a3f52">CRIME</div>
+      <div><div class="name">Crime Dramas</div><div class="sentence">The next episode of crime dramas I've started, one at a time.</div></div>
+      <div class="status"><span class="dot" style="background:var(--off)"></span>Turned off</div>
+      <div class="toggles"><span class="chip">Also as a playlist</span><span class="chip">In the guide</span></div>
+      <div class="more">⋯</div>
+    </div>
+  </div>
+
+  <h2>A new user's first visit <small>empty state</small></h2>
+  <div class="list"><div class="empty">
+    <div style="font-size:16px;color:var(--text);margin-bottom:6px">You don't have any channels yet</div>
+    Start from a template like <b>Keep Watching</b> or <b>Something New</b>; it appears in Jellyfin's guide within a minute.<br><br>
+    <button class="btn">+ New channel</button>
+  </div></div>
+
+  <div class="footer"><button class="btn ghost">Renumber my channels…</button><span class="note" style="margin:8px 0 0">Numbers change in everyone's guide. You'll see the new numbers first, and you can undo it.</span></div>
+</main>
+</body>
+</html>

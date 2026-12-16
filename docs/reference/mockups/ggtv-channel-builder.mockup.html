@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  :root { --bg:#12141a; --panel:#1b1e27; --panel2:#232735; --line:#2e3344; --text:#e8eaf0; --muted:#9aa1b5; --accent:#5b8cff; --ok:#3fbf7f; --warn:#e0a63a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:28px; padding:14px 28px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .brand { font-weight:700; font-size:18px; } .brand span { color:var(--accent); }
+  nav a { color:var(--muted); margin-right:20px; } nav a.on { color:var(--text); }
+  .crumb { color:var(--muted); padding:16px 28px 0; }
+  .wrap { display:grid; grid-template-columns:1fr 400px; gap:22px; padding:12px 28px 28px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h3 { margin:0 0 12px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  h3 .step { background:var(--accent); color:#fff; border-radius:50%; width:22px; height:22px; display:grid; place-items:center; font-size:12px; }
+  .muted { color:var(--muted); }
+  .tpls { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .tpl { border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--panel2); }
+  .tpl.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+  .tpl b { display:block; margin-bottom:2px; }
+  .tpl span { color:var(--muted); font-size:12px; }
+  .src { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; }
+  .src .badge { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; font-weight:700; }
+  select, input { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; }
+  .turns { display:flex; align-items:center; gap:6px; color:var(--muted); }
+  .add { border:1px dashed var(--line); border-radius:10px; padding:10px; color:var(--accent); text-align:center; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1px solid var(--line); background:var(--panel2); border-radius:999px; padding:5px 12px; font-size:13px; }
+  .chip.on { border-color:var(--accent); background:#1f2a48; }
+  .chip.not { border-color:#a0445a; background:#3a1f28; }
+  .chip i { font-style:normal; color:var(--muted); margin-left:6px; font-size:12px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px 18px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .def { font-size:11px; color:var(--muted); margin-top:3px; }
+  .reset { color:var(--accent); font-size:11px; margin-left:6px; }
+  .sticky { position:sticky; bottom:0; background:var(--bg); padding:12px 0; border-top:1px solid var(--line); z-index:2; }
+  .sentence { background:#16223b; border:1px solid #2f4470; border-radius:12px; padding:14px 16px; font-size:16px; margin-bottom:16px; }
+  .sentence small { display:block; font-size:12px; color:#9db4ec; margin-bottom:4px; text-transform:uppercase; letter-spacing:1px; }
+  .actions { display:flex; gap:10px; justify-content:flex-end; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 18px; font-weight:600; }
+  .btn.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  .toggle { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; }
+  .sw { width:34px; height:18px; border-radius:9px; background:var(--accent); position:relative; } .sw::after { content:""; position:absolute; right:2px; top:2px; width:14px; height:14px; border-radius:50%; background:#fff; }
+  .tree { font-family:ui-monospace, Consolas, monospace; font-size:13px; }
+  .grp { border-left:3px solid var(--accent); padding:6px 0 6px 12px; margin:6px 0; }
+  .grp.or { border-color:var(--ok); } .grp.not { border-color:#a0445a; }
+  .grp .op { font-weight:700; font-size:11px; letter-spacing:1px; }
+  .rule { background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:4px 8px; display:inline-block; margin:3px 0; }
+  .pv h3 { justify-content:space-between; }
+  .count { font-size:20px; font-weight:700; }
+  .posters { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:10px 0 14px; }
+  .poster { aspect-ratio:2/3; border-radius:6px; display:flex; align-items:flex-end; padding:4px; font-size:10px; font-weight:600; color:#fff; }
+  ol { margin:0; padding:0; list-style:none; }
+  ol li { display:grid; grid-template-columns:52px 1fr auto; gap:8px; padding:6px 0; border-top:1px solid var(--line); font-size:13px; }
+  ol li .t { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .src-tag { font-size:10px; padding:1px 6px; border-radius:4px; background:var(--panel2); color:var(--muted); }
+  .src-tag.new { background:#3d3016; color:var(--warn); }
+  .why { background:#2d2412; border:1px solid #5c4720; border-radius:10px; padding:12px; color:#f0d9a8; font-size:13px; }
+  .why b { color:#fff; }
+  .divider { text-align:center; color:var(--muted); margin:26px 0 12px; font-size:12px; text-transform:uppercase; letter-spacing:2px; }
+</style>
+</head>
+<body>
+<header><div class="brand">GG<span>TV</span></div><nav><a class="on">Channels</a><a>Status</a><a>Activity</a><a>Progress</a><a>Settings</a></nav></header>
+<div class="crumb">Channels › New channel</div>
+
+<div class="wrap">
+  <div>
+    <div class="card">
+      <h1>New channel</h1>
+      <div class="muted" style="margin-bottom:14px">Pick a starting point. You can change everything after.</div>
+      <h3><span class="step">1</span> Start from</h3>
+      <div class="tpls">
+        <div class="tpl sel"><b>Keep Watching</b><span>The next episode of what you've started</span></div>
+        <div class="tpl"><b>Something New</b><span>Series you haven't started, a few at a time</span></div>
+        <div class="tpl"><b>New This Fortnight</b><span>Anything added in the last 14 days</span></div>
+        <div class="tpl"><b>Rewatch</b><span>Series you've finished, from where you left off</span></div>
+        <div class="tpl"><b>My Watchlist</b><span>Favourites, KefinTweaks watchlist, Jellyseerr requests</span></div>
+        <div class="tpl"><b>A Whole Library</b><span>Everything in one of your libraries, e.g. Kids or Anime</span></div>
+        <div class="tpl"><b>British Comedy</b><span>A ready-made example to edit</span></div>
+        <div class="tpl"><b>Start blank</b><span>Choose every setting yourself</span></div>
+      </div>
+      <div class="add" style="margin-top:12px;text-align:left;color:var(--text)">
+        <b>Quick start: one channel per library</b> <span class="muted">· tick the libraries you want as channels</span>
+        <div class="chips" style="margin-top:10px">
+          <span class="chip on">✓ Kids <i>48 series</i></span><span class="chip on">✓ Anime <i>31 series</i></span><span class="chip">UK TV <i>112 series</i></span><span class="chip">Documentaries <i>64 series</i></span><span class="chip">Films <i>410 films</i></span>
+        </div>
+        <div style="margin-top:10px"><button class="btn">Create 2 channels</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="step">2</span> What it plays</h3>
+      <div class="src">
+        <div class="badge" style="background:#2e7d8a">▶</div>
+        <div><select><option>Keep watching: series I've started</option></select></div>
+        <div class="turns">plays <input value="3" style="width:46px"> of these, then</div>
+      </div>
+      <div class="src">
+        <div class="badge" style="background:#c08a2e">★</div>
+        <div><select><option>New arrivals: added in the last</option></select> <input value="14" style="width:52px"> days</div>
+        <div class="turns">plays <input value="1" style="width:46px"> of these · ✕</div>
+      </div>
+      <div class="add">+ Mix in another source (1 more)</div>
+      <div class="def" style="margin-top:8px">Each series plays from one source only, so nothing repeats on this channel.</div>
+    </div>
+
+    <div class="card">
+      <h3><span class="step">3</span> Only include</h3>
+      <div class="chips">
+        <span class="chip on">Country: United Kingdom <i>41</i></span>
+        <span class="chip on">Genre: Comedy <i>63</i></span>
+        <span class="chip not">Not: The Office Block <i>1</i></span>
+        <span class="chip">+ Library</span><span class="chip">+ Collection</span><span class="chip">+ On a watchlist</span><span class="chip">+ Rating</span><span class="chip">+ When it was made</span><span class="chip">+ More…</span>
+      </div>
+      <div class="toggle" style="margin-top:14px"><div class="sw"></div> Advanced: show as AND / OR / NOT groups</div>
+    </div>
+
+    <div class="card">
+      <h3><span class="step">4</span> How it airs</h3>
+      <div class="grid2">
+        <div><label>Episodes per turn</label><select><option>1 (take turns)</option></select><div class="def">Default 1 <span class="reset">Reset</span></div></div>
+        <div><label>Series order</label><select><option>Most recently watched first</option></select><div class="def">Default for Keep watching <span class="reset">Reset</span></div></div>
+        <div><label>Specials (season 0)</label><select><option>Leave out</option></select><div class="def">Default: leave out</div></div>
+        <div><label>Recap when you come back</label><select><option>10 seconds</option></select><div class="def">Default 10 seconds <span class="reset">Reset</span></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="step">5</span> How it looks in Jellyfin</h3>
+      <div class="grid2">
+        <div><label>Name</label><input value="British Comedy" style="width:100%"></div>
+        <div><label>Number</label><input value="203" style="width:90px"> <span class="def">Next free in your 201–299</span></div>
+        <div><label>Logo</label><select><option>Make one from the name</option></select></div>
+        <div><label>Guide category</label><select><option>Series</option></select><div class="def">Lets Jellyfin's Movies / Kids / News filters find it</div></div>
+        <div><label>Also as a playlist (for apps without Live TV)</label><select><option>On</option></select></div>
+        <div><label>Who sees it</label><select><option>Only me</option></select></div>
+      </div>
+    </div>
+
+    <div class="sticky"><div class="sentence"><small>This channel will play</small>The next episode of British comedy series I've started, except The Office Block, one at a time, most recently watched first. Every fourth turn: something added in the last 14 days.</div>
+    <div class="actions"><button class="btn ghost">Cancel</button><button class="btn">Save channel</button></div></div>
+
+    <div class="divider">Advanced view (toggle on)</div>
+    <div class="card tree">
+      <div class="grp"><span class="op">ALL OF</span><br>
+        <span class="rule">Country is United Kingdom</span><br>
+        <div class="grp or"><span class="op">ANY OF</span><br><span class="rule">Genre is Comedy</span><br><span class="rule">Tag is sitcom</span></div>
+        <div class="grp not"><span class="op">NONE OF</span><br><span class="rule">Series is The Office Block</span></div>
+        <span class="chip" style="font-family:system-ui">+ Rule</span> <span class="chip" style="font-family:system-ui">+ Group</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="pv">
+    <div class="card">
+      <h3>Preview <span class="muted" style="font-weight:400;font-size:12px">updates as you edit</span></h3>
+      <div class="count">9 series, 2 films</div>
+      <div class="muted">7 you're watching · 4 new in the last 14 days</div>
+      <div class="posters">
+        <div class="poster" style="background:linear-gradient(#0000,#000a),#2e7d8a">The Harbour</div>
+        <div class="poster" style="background:linear-gradient(#0000,#000a),#7a4fd6">Brass Tacks</div>
+        <div class="poster" style="background:linear-gradient(#0000,#000a),#c0497a">Coastline</div>
+        <div class="poster" style="background:linear-gradient(#0000,#000a),#2e8b57">Night Shift</div>
+        <div class="poster" style="background:linear-gradient(#0000,#000a),#8a5a2e">+7 more</div>
+      </div>
+      <b>What it would play next</b>
+      <ol>
+        <li><span class="t">20:45</span><span><b>The Harbour</b> S01E03 · Crabs</span><span class="src-tag">watching</span></li>
+        <li><span class="t">21:15</span><span><b>Night Shift</b> S04E09 · Overtime</span><span class="src-tag">watching</span></li>
+        <li><span class="t">21:45</span><span><b>Coastline</b> S02E04 · Low Tide</span><span class="src-tag">watching</span></li>
+        <li><span class="t">22:15</span><span><b>Brass Tacks</b> S01E01 · Pilot</span><span class="src-tag new">new</span></li>
+        <li><span class="t">22:45</span><span><b>Penny Lane</b> S03E02 · Change</span><span class="src-tag">watching</span></li>
+        <li><span class="t">23:10</span><span><b>The Harbour</b> S01E04 · Nets</span><span class="src-tag">watching</span></li>
+        <li><span class="t muted" style="grid-column:1/-1;text-align:center">… 14 more</span></li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>If nothing matched</h3>
+      <div class="why"><b>0 series.</b> You've started 3 Japanese series, but none of them is a Comedy. Remove "Genre: Comedy", or add Start fresh to include series you haven't started (12 match).</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
