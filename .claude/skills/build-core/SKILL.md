@@ -167,8 +167,11 @@ writes its file as it goes, so a limit loses at most the one job running.
 
 Rules for every job:
 
-- **Check the live usage before launching it (owner, 2026-12-13).** `pwsh -NoProfile -File
-  .claude/scripts/usage-check.ps1 -MaxPercent <100 - the job's cost - the reserve>`. Exit 4 (or 2): don't launch.
+- **Check the live usage before launching it, and measure it after (owner, 2026-12-13; 2026-12-17).** `pwsh
+  -NoProfile -File .claude/scripts/usage-check.ps1 -MaxPercent <100 - the job's measured cost - the reserve> -Job
+  "<its description>" -Phase before -Build <version>`, and the same with `-Phase after` when it returns. The job's
+  cost is its high figure from `usage-check.ps1 -Costs`; a kind never measured is run and measured before anything
+  is planned behind it. Write both readings in `state.md`. Exit 4 (or 2): don't launch.
   Write `state.md` with the exact next job and its brief, say the reset time, and stop. Never launch a job that the
   figure says can't finish: a job cut off by a limit is paid for twice. Estimates never replace the live figure.
 - **Its description starts with the job's name** ("Design #381: sheets keep text through rotation"), so
@@ -204,6 +207,8 @@ Criteria in scope: <all | the ones this slice covers>.
 Pointers: <files, functions and line ranges to change and to leave alone; the pattern to copy; migration needed or
 not; the shared components to use; the build's other items that touch the same files and the order they run in>.
 Coder: context <n> tokens. Order size and template: .claude/skills/local-coder/SKILL.md.
+Verify cheaply: check each order against the code you read; at most one scratch run of the finished files (compile,
+lint, the tests you add). No per-order scratch rebuilds.
 Write: the orders <folder>/<N>-<n>.md, and <folder>/<N>.design.md from the template in build-core.
 Return (12 lines at most): the order paths in the order they run, the files they touch, stored-data change yes or no,
 anything only the owner can decide, and the design file's path.

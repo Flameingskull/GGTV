@@ -29,11 +29,25 @@ their briefs, and every step. This file says what `/safe-build` changes, and its
   "Rules for every job"). Size the whole build to finish (push and close-out) within one five-hour window, ending at a
   checkpoint before the limit, never at it (`build-core`, "One window").
   0.1.2 ran into the limit three times by launching Opus auditors and fix jobs without reading it.
-- **Use the real figures.** Before sizing, read the last builds' reports in `nimbalyst-local/usage/` (written by
-  `build-usage.py`): what a Design, a Review and a gate actually cost, per item of that size. Until this project has
-  reports of its own, the owner's earlier project measured 21–33M weighted per build, with the two auditors about 5M:
-  treat that as an upper bound.
-  Weighted = input + 0.1 x cache read + 1.25 x cache write + 5 x output.
+- **No fixed budget: manage the resource that is there (owner, 2026-12-17).** The budget is the five-hour percent the
+  live figure says is left, minus the reserve, never a number written here. The window is shared with every other
+  session on the account, so it differs every build. Cost every job in the same unit: five-hour percent, as measured.
+  - **Measure every job.** Wrap each Claude job in `usage-check.ps1 -Job "<its description>" -Phase before|after
+    -Build <version>`. The readings go to `nimbalyst-local/usage/job-costs.csv`.
+  - **Plan with measured costs.** `usage-check.ps1 -Costs` prints what each kind of job cost (low and high). Size the
+    build with the high figures, scaled by the item's order count. Token totals from `build-usage.py` are for the
+    report only: they don't convert to percent, so never size with them. (0.1.5 sized from tokens and spent 75% of the
+    window on two designs.)
+  - **No measurement yet for a kind of job** (a first gate, a first dev-server run): plan nothing behind it. Run it
+    first, measure it, then plan the rest.
+  - **Re-plan after every job:** compare what's left with the measured cost of everything still to do to close (the
+    reviews, the gate and its fix round, release, close-out). The moment a stretch stage no longer fits, drop it. The
+    moment the core doesn't, cut the last core stage while the reserve still covers closing what remains.
+  - **Starting late in a window:** if what's left can't cover the smallest core stage plus the gate and the reserve,
+    don't start the build. Say when the window resets and stop. Never plan a build across a reset.
+- **Design jobs verify cheaply.** A designer checks its orders against the code it read, plus at most one scratch
+  run of the finished files (compile, lint and the tests it adds). Repeated scratch rebuilds per order were most of
+  0.1.5's cost. Its brief says so.
 - **Size the build to the budget.** Plan the chosen items as **stages** in order of value: **core** (about two-thirds,
   what must ship) and **stretch** (built only if the core went smoothly and the budget is still healthy). Each stage is
   a complete, working piece, never a half-built feature behind a switch. A database migration or new dependency goes in
