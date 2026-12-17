@@ -1,20 +1,20 @@
 ## Overview
 
-A small release that settles which Jellyfin versions GGTV supports, and records what the feasibility run learned
-from a real Jellyfin server. Nothing changes for a running install: there are still no channels to create.
+A maintenance release. GGTV's automated checks now build and test on exactly the Node.js version the image runs, and
+the development workflow guards its own settings more tightly. Nothing changes for a running install, and there are
+still no channels to create.
 
 ## Improved
 
-- **GGTV needs Jellyfin 12.4.0 or later.** GGTV now states that it supports Jellyfin 12.4.0 and later, the version
-  its Jellyfin connection is tested against, in place of the earlier, unproven claim of 10.9. Version numbers are
-  compared in full, so a patch release below 12.4.0 doesn't count as supported. (#90)
+- **Checks run on the image's own Node.js version.** Every check and release build now installs Node.js 22.23.5, the
+  version the GGTV image ships, read from one `.nvmrc` file, so a test pass means the same Node.js the image runs.
+  A future Node.js update changes the image and that file together. (#94)
 
-## Documentation
+## Internal
 
-- **Feasibility findings.** `docs/FINDINGS.md` records how Jellyfin 12.4.0 behaves for GGTV: every call GGTV plans to
-  make, checked against the server's own API description (two that work are undocumented), which channel rule
-  fields Jellyfin provides, derives or doesn't have, the shape of its streams, what it reports about who is watching,
-  and each risk the design names. Playback on each client device is still to be checked. (#15, in progress)
+- **The coding workflow protects its own settings.** If an automated coding run changes one of the workflow's
+  protected files (its permissions, its instructions or the repository's git settings), the run now fails and the
+  file is put back. (#134)
 
 ## Known limitations
 

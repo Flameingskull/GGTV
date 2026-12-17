@@ -47,5 +47,8 @@ Added in 0.1.1 (#11, #12). One line per file: what it holds.
   adds the compose file and `docker compose config`. Every failure is an `error:` line.
 - `.github/scripts/smoke-image.sh`: runs the image with a temp folder at `/data` and checks `/healthz`, the GUI, the
   database file and that it doesn't run as root.
-- `.github/workflows/pr.yml`: Node 22 set-up for the check build. `build.yml`: the release, and the GHCR push (#12).
+- `.nvmrc` (repo root): the Node version CI installs, kept equal to the Dockerfile's pinned
+  `node:<version>-bookworm-slim` (#94). A Node bump edits both FROM lines and `.nvmrc` together.
+- `.github/workflows/pr.yml`: the check build, Node from `.nvmrc` (`node-version-file`). `build.yml`: the release, the
+  same Node, and the GHCR push (#12).
 - `.github/dependabot.yml`: npm and docker ecosystems, grouped toolchain updates.

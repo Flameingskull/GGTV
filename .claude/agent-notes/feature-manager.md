@@ -43,3 +43,10 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
 - 2026-12-16: `paths-ignore` in `build.yml` doesn't cover `.nvmrc`, `package.json` or `eslint.config.js`, so edits to
   those start a release run even when no product code changed; check before promising "no release".
 - 2026-12-16: size #15-like items as "partly owner-only": the client matrix is the part no agent can prove.
+- 2026-12-17: CI's Node version lives in `.nvmrc` (#94); `build.yml` and `pr.yml` read it with `node-version-file`. A
+  Node base-image bump edits `Dockerfile` (both FROM lines) and `.nvmrc` together.
+- 2026-12-17: size a split issue (#100) as two line items, the main session's verification part and the coder part,
+  so the window plan counts Claude time and coder time apart.
+- 2026-12-17: the coder can't write an inline-snapshot test (no compiler). The designer generates the snapshot in a
+  scratch run and puts its text in the order. Key a migration-list snapshot per shipped version, or every later
+  migration breaks it.

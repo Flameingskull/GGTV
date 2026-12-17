@@ -121,3 +121,11 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 - 2026-12-17: a permission probe through the coder proves nothing once `AGENTS.md` lists the commands as refused: the
   model predicts the refusal and never calls them. Prove deny rules before `AGENTS.md` names them, or with a guard
   outside the model (#134).
+- 0.1.4 (2026-12-17): switching setup-node to `node-version-file`, the order must remove `node-version` (setup-node
+  prefers it when both are set) and state the exact YAML indent (#94).
+- 0.1.4 (2026-12-17): a one-line file order ("one newline at the end") may come back without the newline. When the
+  reader trims (setup-node, `.nvmrc`), write "newline optional" in the order and don't spend a correction on it.
+- 0.1.4 (2026-12-17): after a clean comment-only or one-line edit the coder sometimes stops without its REPORT block.
+  The patch is enough to judge such an order; don't re-run it.
+- 0.1.4 (2026-12-17): saved `.patch` files show `^M` (CRLF). Check the real file's endings with `od -c` (Git Bash's
+  `grep -c $'\r'` reports 0) before calling it a defect.

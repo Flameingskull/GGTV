@@ -134,7 +134,8 @@ and ask the owner.
 A single order can still be run directly (`local-coder.ps1 -Order <order>`), from the PowerShell tool, for a probe
 or a one-off; build orders go through the worker. It writes `<order>.result.md` and `<order>.log` (the full
 transcript). Its exit codes: 0 done; 1 failed or timed out; 2 it changed files outside the order, which were put
-back; 3 no model; 4 the order is malformed.
+back; 3 no model; 4 the order is malformed; 6 a protected file (`opencode.json`, `AGENTS.md`, `CLAUDE.md`, `.git`
+config or hooks) changed during the run: it was put back and the changed copy kept in `<order>.protected/` (#134).
 
 **What may change while an order runs** (`build-core`, "Rules"): only the paths `opencode.json` refuses the coder
 (`docs/`, `.claude/`, `CLAUDE.md`, `README.md`, `RELEASE_NOTES.md`, the lockfile and its other `edit` denies). The

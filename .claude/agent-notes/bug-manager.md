@@ -12,3 +12,7 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
   with `gh issue list --label bug`.
 - 2026-12-16: gate findings about the coder's permission file (#78, #93, #134) come in classes. Sweep every allowed
   command for the same route (bundled short flags, `>`, `(`, `@`, mixed-case paths), not just the ones named.
+- 2026-12-17: a bug whose fix lives in `.claude/scripts/` has no coder orders (the coder is denied `.claude/`): flag it
+  as Claude-written at triage.
+- 2026-12-17: `Get-DirtyFiles` in `local-coder.ps1` sees only tracked or untracked working-tree files. Anything under
+  `.git/` or ignored (`nimbalyst-local/`) needs its own check, as `Get-LocalFiles` and the protected-file guard do.
