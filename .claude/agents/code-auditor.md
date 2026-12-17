@@ -140,7 +140,9 @@ same twelve checks and evidence table.
 - **Tests.** You can't run them, and rows are written before CI does. Name the test that would fail: a green release is
   what confirms `Verified`.
 - **Findings file, then a short return.** Write every finding in full to the findings file the brief names (in the
-  build folder, beside the pack): everything in "What to write", each with an id (`F1`, `F2`, ...) and two more fields,
+  build folder, beside the pack). The main session creates it, holding only a heading, before you start: add to it
+  with your edit tool, never `Write`, since Claude Code refuses a subagent's `Write` of a new report file. Put in it
+  everything in "What to write", each with an id (`F1`, `F2`, ...) and two more fields,
   **Cause** (`this build` or `already there`) and the **item** it belongs to (an issue number, or `none`). Write it as
   you go. Then return at most 12 lines: how many functions you checked, the count of each result, one line per finding
   (id, result, cause, item, title), what you couldn't check, and the file's path. Fix orders are written from the file,

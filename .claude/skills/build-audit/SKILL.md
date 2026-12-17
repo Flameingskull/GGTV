@@ -74,11 +74,18 @@ cache has expired, and it hasn't seen the earlier stages' claims. **Launch them 
 description starting "Gate" and told to write its findings file and ledger rows as it goes, so a usage limit loses at
 most the one auditor running. Function auditors first, then code auditors.
 
+**Create each findings file before its auditor starts** (owner, 2026-12-17): Claude Code refuses a subagent's `Write`
+of a new report file ("Subagents should return findings as text"), but lets it edit a file that exists. So the main
+session writes `<folder>/gate/findings-<function | code>[-<area>].md` holding only a heading
+(`# Gate <version>: <function | code> findings`), then launches the auditor, which adds its findings with its edit
+tool. If a findings file still comes back empty, save the findings from the auditor's report into it.
+
 ```text
 Job: Gate (<function | code>[, areas: <names>]). Version <version>.
 Build gate mode: follow the "Build gate mode" section of your agent file.
 Your whole brief is <folder>/gate/pack.md and the files beside it<, for your areas: diff-<area>.patch, rows-*-<area>.md>.
-Write your findings to <folder>/gate/findings-<function | code>[-<area>].md, and merge your ledger rows.
+Your findings file, <folder>/gate/findings-<function | code>[-<area>].md, already exists with only a heading: add
+your findings to it with your edit tool as you go (never Write it anew), and merge your ledger rows.
 Return (12 lines at most): functions checked, the count of each result, each finding as one line (id, result, cause,
 item, title), what you couldn't check, and the findings file's path.
 ```
