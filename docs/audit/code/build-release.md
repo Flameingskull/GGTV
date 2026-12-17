@@ -3,9 +3,10 @@
 > No full audit yet: rows from build gates only.
 > Build gate 0.1.1: 24 functions checked.
 > Build gate 0.1.2: 14 functions checked (snapshot 5da0142; package-lock.json read in its patch only).
+> Build gate 0.1.3: 8 functions checked (snapshot 8246395; opencode.json read in full).
 > Audited 2026-11-27 against 0.1.1 (build gate). Files read in full: 22 of 23 changed (package-lock.json checked by
 > script, not read line by line).
-> Results: 3 Verified, 17 Read OK, 0 Defect, 5 Risk, 6 Improve, 2 Not checked.
+> Results: 3 Verified, 19 Read OK, 4 Defect, 5 Risk, 6 Improve, 2 Not checked.
 
 ## Files
 
@@ -63,8 +64,14 @@
 | package-lock.json | Dependencies, licences | package-lock.json | Verified | Script check: lockfileVersion 3, every `resolved` from registry.npmjs.org, every package.json pin matches the lock, install scripts only better-sqlite3, esbuild, fsevents; licences MIT/ISC/Apache/BSD/BlueOak and permissive duals. `npm ci` in CI fails on any mismatch. Gate 0.1.2 patch: one new entry, `node_modules/prettier` 3.10.1 from registry.npmjs.org with an integrity hash, `dev: true`, MIT, no dependencies, no install script | |
 | .dockerignore | Security | .dockerignore:1-12 | Read OK | nimbalyst-local (dev server key), .env, .git, docs excluded; the Dockerfile copies named paths only | |
 | .gitattributes, .gitignore | Build | .gitattributes:1-3, .gitignore:1-17 | Read OK | `git ls-files --eol` shows ci-build.sh as i/lf w/lf; node_modules, dist, *.tsbuildinfo, nimbalyst-local ignored | |
-| opencode.json `find *` allow | Security (coder sandbox) | opencode.json:35-40 | Risk | Gate 0.1.2: denies `find *-exec*`, `*-ok*`, `*-delete*`, `*-fprint*`, `*-fls*` (also cover -execdir, -okdir, -fprint0, -fprintf) and they are longer than `find *`, so they win under both last-match and most-specific rules. Matching is on the command text, so shell quoting (`-e''xec`, `-del""ete`) still gets through; gate 0.1.2 F3 (was gate 0.1.1 F14) | #78 |
-| opencode.json other allowed commands that run programs or write files | Security (coder sandbox) | opencode.json:20-34, opencode.json:4-5 | Risk | `rg --pre <cmd>` runs a program per file; `git log/diff/show --output=<file>` writes any file, including the edit-denied opencode.json; the edit rule `"*": "allow"` reaches `.git/config` (core.fsmonitor runs on `git status`); already there; gate 0.1.2 F5 | #93 |
+| opencode.json `find *` allow | Security (coder sandbox) | opencode.json:23-24 | Read OK | Gate 0.1.3 (snapshot 8246395): no `find` rule is left, so every `find` command falls to `"*": "deny"`; the quoting bypass of gate 0.1.2 F3 no longer applies | #78 |
+| opencode.json #93 denies, plain forms | Security (coder sandbox) | opencode.json:20-21, :48-68 | Read OK | Gate 0.1.3: the coder's shell is pwsh 7 and rules match the whole command text, later longer rule winning (OpenCode 1.19.5 log). The 2026-12-16 probe lines show `rg --pre cat x .`, `git log -1 --output`, `git grep -O foo`, `rg -n -z ...` and the `.git\description` edit refused (slashes normalised), and `git log -3 --oneline`, `git show HEAD --stat`, `git diff --stat`, `git status` allowed. A log, not a CI test. Was Risk (gate 0.1.2 F5) | #93 |
+| `git grep -O` deny vs bundled short flags | Security (coder sandbox) | opencode.json:29, :57 | Defect | `git grep -nOsh foo -- evil.sh` has no `-O` text, matches `git grep*`, and git runs `sh` on the matching files; gate 0.1.3 F1 | #93 |
+| Output redirection on allowed commands | Security (coder sandbox) | opencode.json:25-37, :5-21 | Defect | The whole text incl. `>` is matched only against bash rules (log: `git show HEAD:<path> > temp_test.kt` allowed by `git show*`), so `cat evil.txt > .git/config` or `> opencode.json` passes every edit deny; already there; gate 0.1.3 F2 | #134 |
+| PowerShell subexpression in git and rg arguments | Security (coder sandbox) | opencode.json:25-32, :48-68 | Defect | `git log -1 (cat args.txt)` with `--output=opencode.json` in args.txt: no denied text, `(` and `@` not denied; gate 0.1.3 F3 | #93 |
+| `rg -z` deny vs bundled short flags | Security (coder sandbox) | opencode.json:32, :67-68 | Defect | `rg -nz Fastify server/src/app.ts` matches only `rg *`; low harm (decompressors resolved from PATH); gate 0.1.3 F4 | #93 |
+| PowerShell subexpression inside ls, cat, head, tail, wc, grep | Security (coder sandbox) | opencode.json:31-37 | Risk | `ls (Remove-Item ...)` runs the inner command; unknown whether OpenCode evaluates the inner command at all; probe `ls (New-Item probe-inner.txt)` settles it; already there; gate 0.1.3 F5 | #134 |
+| Edit denies vs case-insensitive paths | Security (coder sandbox) | opencode.json:5-21 | Risk | Patterns name exact case; NTFS opens `.GIT\config` as `.git\config`; no mixed-case path ever probed; already there; gate 0.1.3 F6 | #134 |
 | ci-build.sh "format check" step | Build gates | .github/scripts/ci-build.sh:46 | Read OK | Runs `npm run format:check` in both modes after lint and before tests, so pr.yml and build.yml both run it and a failure prints `error: ci-build: format check failed`. The repository fails it today on 31 files (known; a formatter pass is planned before the check branch) | #79 |
 | Node version CI tests on | Build repeatability | .github/workflows/build.yml:43-46, .github/workflows/pr.yml:17-20 | Improve | setup-node `node-version: 22` floats while the image is pinned to 22.23.5, and Dependabot doesn't update it; gate 0.1.2 F6 | #94 |
 | tsconfig.build.json leaves out `src/**/testing/**` | Build | server/tsconfig.build.json:6 | Read OK | No non-test file imports from a `testing/` folder (grep), so nothing excluded is pulled back into server/dist; the fake fetch and the XML reader stay out of the image | |

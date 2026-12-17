@@ -36,3 +36,5 @@ Last updated: 0.1.1 (#11, #12).
 - Start-up configuration: `server/src/config.ts` (environment, for tests and the image only; user settings come
   with #51).
 - CI steps: `.github/scripts/ci-build.sh`; the image check: `.github/scripts/smoke-image.sh`.
+- What the feasibility run found about Jellyfin (endpoints, rule fields, streams, sessions, each design risk):
+  `docs/FINDINGS.md` (#15). Read it before designing anything that calls Jellyfin.

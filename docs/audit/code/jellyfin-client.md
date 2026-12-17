@@ -2,8 +2,9 @@
 
 > No full audit yet: rows from build gates only.
 > Build gate 0.1.2: 66 functions checked.
+> Build gate 0.1.3: 5 functions checked (snapshot 8246395; version.ts, version.test.ts, types.ts read in full).
 > Audited 2026-12-06 against 0.1.2 (build gate, snapshot 5da0142). Files read in full: 27 of 27.
-> Results: 20 Verified, 5 Read OK, 3 Defect, 6 Risk, 1 Improve, 2 Not checked.
+> Results: 21 Verified, 5 Read OK, 3 Defect, 6 Risk, 2 Improve, 1 Not checked.
 
 ## Files
 
@@ -70,8 +71,9 @@
 | getLiveTvConfiguration, deleteTunerHost, deleteListingProvider | Logic | server/src/jellyfin/live-tv.ts:66, :83, :97 | Verified | live-tv.test.ts getLiveTvConfiguration and delete blocks | |
 | addTunerHost, addListingProvider changing an existing entry | Data safety | server/src/jellyfin/live-tv.ts:74-94 | Risk | Jellyfin replaces the stored entry with the posted 4 or 5 fields, dropping the owner's other settings (F2) | #13 |
 | getScheduledTasks, startScheduledTask, refreshGuide | Logic | server/src/jellyfin/tasks.ts:42-58 | Verified | tasks.test.ts all blocks | |
-| isSupportedVersion | Logic | server/src/jellyfin/version.ts:7 | Verified | version.test.ts both tests; no runtime caller yet (only live.test.ts), so "refused rather than half-working" isn't enforced anywhere yet | |
-| Supported from Jellyfin 10.9 | Project rules | server/src/jellyfin/version.ts:1; testing/fixtures/ | Not checked | Fixtures are recorded from 12.4.0; 10.9 paths and shapes need a 10.9 server | |
+| isSupportedVersion, versionParts | Logic | server/src/jellyfin/version.ts:8, :17 | Verified | Gate 0.1.3: version.test.ts "accepts 12.4.0 and every later version" (incl. ` 12.4.0 `, 12.10.0 numeric compare) and "refuses older versions..." (12.3.9 fails the old 10.9 logic; 12.4.0 fails a `>` for `>=`; '12.4', '' and 'unknown' cover the null path). Suffixed versions (12.4.0-rc1) read by their first three numbers. Still no runtime caller; comment names the connection check (#52) as the refuser | #52 |
+| Supported from = proven version (12.4.0) | Project rules | server/src/jellyfin/version.ts:1-5; types.ts:1-3 | Verified | Gate 0.1.3: version.test.ts "supports from the proven version, 12.4.0" fails if either constant moves; fixtures recorded from 12.4.0 (fixtures.ts:3, system-info.json Version); types.ts header matches. Was Not checked (10.9 claim) | #90 |
+| PROVEN_AGAINST tied to the recorded fixtures | Tests | server/src/jellyfin/version.test.ts:6-9 | Improve | Literal '12.4.0' only; re-recording the fixtures from another version leaves every test green. Assert system-info.json `Version` equals PROVEN_AGAINST; gate 0.1.3 F7 | #90 |
 | Live contract test | Tests | server/src/jellyfin/live.test.ts:20 | Read OK | Skipped unless both env values set; GET only; master.m3u8 deliberately not read | |
 | Live run against a real server | Tests | server/src/jellyfin/live.test.ts | Not checked | Needs the dev Jellyfin server | |
 | fakeFetch, fakeClient, fixtureJson, withoutField | Tests | server/src/jellyfin/testing/fake-fetch.ts:26; fixtures.ts:6 | Read OK | Records every call; 'hang' rejects on abort like real fetch; fixtures cloned per call | |
