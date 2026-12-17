@@ -41,6 +41,8 @@ updates:
 
   # The image's base: both Dockerfile stages name one exact Node 22 release (node:22.<minor>.<patch>-bookworm-slim,
   # #75), so Dependabot proposes each newer Node 22 release. A new major stays the owner's choice.
+  # CI installs the Node version in .nvmrc (#94) and Dependabot doesn't edit that file: a Node base-image bump also
+  # sets .nvmrc to the same <major>.<minor>.<patch> before it's merged, so CI tests on the version the image ships.
   - package-ecosystem: docker
     directory: /
     schedule:

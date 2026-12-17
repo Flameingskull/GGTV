@@ -17,7 +17,7 @@ jobs:
       # The stack's toolchain (#11). Pull requests build the image but never push it (#12).
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       # Every source file belongs to an audit area, so the audits can't quietly skip code, and every finding in a
       # ledger names its issue.
