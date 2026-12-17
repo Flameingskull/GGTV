@@ -8,3 +8,7 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
 
 - `gh issue view --json` takes `state`, not `status`. Write issue bodies to a file and pass `--body-file`.
 - CI is the compiler: check imports, named arguments and annotations by hand when reviewing.
+- 2026-12-16: the bug list is usually tiny (one bug at 0.1.3). `backlog.md`'s Type column is the quick filter; confirm
+  with `gh issue list --label bug`.
+- 2026-12-16: gate findings about the coder's permission file (#78, #93, #134) come in classes. Sweep every allowed
+  command for the same route (bundled short flags, `>`, `(`, `@`, mixed-case paths), not just the ones named.

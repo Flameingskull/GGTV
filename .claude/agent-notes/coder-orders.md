@@ -116,3 +116,8 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   empty separator too) and the replacement nothing.
 - 0.1.2 gate (2026-12-14): one-line corrections quoting 3 lines of context, the changed line's number and the file's
   line count ran clean in under 15 seconds each. Keep that shape for corrections.
+- 2026-12-16: whole-file replacement orders of about 35 lines or fewer came back exact in one run with line checks by
+  number.
+- 2026-12-17: a permission probe through the coder proves nothing once `AGENTS.md` lists the commands as refused: the
+  model predicts the refusal and never calls them. Prove deny rules before `AGENTS.md` names them, or with a guard
+  outside the model (#134).
