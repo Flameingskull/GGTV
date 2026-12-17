@@ -70,7 +70,8 @@ at triage, at the choice of items, in every brief and in the review.
   exception is every path `opencode.json` already refuses the coder (`docs/`, `.claude/`, `CLAUDE.md`, `README.md`,
   `RELEASE_NOTES.md`, the lockfile and the rest of its `edit` denies): OpenCode stops the coder there itself, so the
   wrapper leaves them alone, and the main session may write documents, the roadmap, agent notes, the code map and
-  ledgers at any time. Code, tests and build files the coder may edit still change only through orders.
+  ledgers at any time. The exception to that: `opencode.json`, `AGENTS.md`, `CLAUDE.md`, `.git/config`, `.git/description`
+  and `.git/hooks/` are protected by hash, so a change to one during a run is put back and fails the order (exit 6, #134). Code, tests and build files the coder may edit still change only through orders.
   `nimbalyst-local/` is ignored by git and always safe to write. A gate audits a **snapshot** of its commit
   (`gate-pack.ps1 -Head`), so the worker keeps running during a gate too.
 - **Units: items that share a file are committed and gated together.** With queue-ahead, a later item's orders may

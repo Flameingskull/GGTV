@@ -9,7 +9,8 @@
   For each order it saves the order's own patch as <order>.patch (the change that order made to its listed files,
   even when an earlier order already changed the same file), then decides whether the item goes on. An item STOPS at
   the first order with any of:
-    - a non-zero exit from local-coder.ps1 (1 failed or timed out, 2 changed files outside the order, 4 malformed);
+    - a non-zero exit from local-coder.ps1 (1 failed or timed out, 2 changed files outside the order, 4 malformed,
+      6 a protected file changed);
     - a coder report whose Status isn't `done`, or with no report at all;
     - a "no" or an unticked box in the report's checklist;
     - no change to any listed file.
@@ -236,6 +237,7 @@ try {
                 2 { 'exit 2: it changed files outside the order (put back)' }
                 3 { 'exit 3: no usable model' }
                 4 { 'exit 4: the order is malformed' }
+                6 { 'exit 6: a protected file changed (put back; see <order>.protected/)' }
                 default { "exit $code" }
             }
             if (-not $why) {

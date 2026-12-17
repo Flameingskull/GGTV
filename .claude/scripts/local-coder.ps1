@@ -14,8 +14,15 @@
   - One order at a time: a second run while one is going stops at once.
   - Writes <order>.log (the coder's transcript) and <order>.result.md (what changed) beside the order.
 
+  - Protected files (.git/config, .git/description, every file under .git/hooks/, opencode.json, AGENTS.md, CLAUDE.md)
+    are hashed before the run and checked after it, whatever OpenCode's own deny rules did (#134). Any change is put
+    back from the copy taken before the run, the changed version is kept beside the order as
+    <order>.protected/<path>, and the run fails with exit 6. Nobody else may edit these files while an order runs.
+
   Exit codes: 0 ran, changed only listed files; 1 the coder failed, timed out or another run is going; 2 it changed files
-  outside the order (put back); 3 no usable model (ask the owner); 4 bad order.
+  outside the order (put back); 3 no usable model (ask the owner); 4 bad order; 6 a protected file changed (put back).
+  -TestProtectedChange (tests only) appends a line to .git/description once the protected files are hashed, to prove
+  the guard.
 
 .EXAMPLE
   pwsh -NoProfile -File .claude/scripts/local-coder.ps1 -Order nimbalyst-local/work-orders/0.1.12/312-1.md
@@ -27,7 +34,8 @@ param(
     [string] $Model = $env:CODER_MODEL,
     [string] $Variant,
     [int] $TimeoutMinutes = 60,
-    [switch] $KeepStray
+    [switch] $KeepStray,
+    [switch] $TestProtectedChange
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,11 +120,36 @@ function Get-DirtyFiles {
         Where-Object { -not (Test-CoderDenied $_) }
 }
 
+# Protected files: checked by hash, independent of OpenCode's matching (#134). A path written in another case, or a
+# command the deny rules miss, still can't leave one changed.
+function Get-ProtectedFiles {
+    $list = @('.git/config', '.git/description', 'opencode.json', 'AGENTS.md', 'CLAUDE.md')
+    $hooks = Join-Path $repo '.git/hooks'
+    if (Test-Path -LiteralPath $hooks) {
+        $list += @(Get-ChildItem -LiteralPath $hooks -Recurse -File -Force -ErrorAction SilentlyContinue |
+            ForEach-Object { $_.FullName.Substring($repo.Length).TrimStart('\', '/').Replace('\', '/') })
+    }
+    $list
+}
+
 $stash = Join-Path ([IO.Path]::GetTempPath()) "local-coder-$([guid]::NewGuid())"
 $exitCode = 0
 try {
+    $protStash = Join-Path $stash '.protected'
+    $protBefore = @{}
+    foreach ($f in Get-ProtectedFiles) {
+        $full = Join-Path $repo $f
+        if (Test-Path -LiteralPath $full -PathType Leaf) {
+            $protBefore[$f] = (Get-FileHash -LiteralPath $full).Hash
+            $copy = Join-Path $protStash $f
+            New-Item -ItemType Directory (Split-Path $copy) -Force | Out-Null
+            Copy-Item -LiteralPath $full $copy -Force
+        } else { $protBefore[$f] = 'missing' }
+    }
+    if ($TestProtectedChange) { Add-Content -LiteralPath (Join-Path $repo '.git/description') 'local-coder guard test' }
+
     # Remember every file that's already changed, so the coder's stray edits can be put back exactly.
-    New-Item -ItemType Directory $stash | Out-Null
+    New-Item -ItemType Directory $stash -Force | Out-Null
     $before = @{}
     foreach ($f in Get-DirtyFiles) {
         if (Test-Path -LiteralPath $f -PathType Leaf) {
@@ -234,6 +267,23 @@ try {
     foreach ($f in $localStray) { Remove-Item -LiteralPath (Join-Path $repo $f) -Force -ErrorAction SilentlyContinue }
     if ($localStray.Count -gt 0) { $stray = @($stray) + $localStray }
 
+    # Protected files: any change, new hook or deletion is put back; the changed version is kept for review (#134).
+    $protChanged = @()
+    foreach ($f in (@($protBefore.Keys) + @(Get-ProtectedFiles) | Sort-Object -Unique)) {
+        $full = Join-Path $repo $f
+        $hash = if (Test-Path -LiteralPath $full -PathType Leaf) { (Get-FileHash -LiteralPath $full).Hash } else { 'missing' }
+        $was = if ($protBefore.ContainsKey($f)) { $protBefore[$f] } else { 'missing' }
+        if ($hash -eq $was) { continue }
+        $protChanged += $f
+        if ($hash -ne 'missing') {
+            $keep = Join-Path (Join-Path $dir "$name.protected") $f
+            New-Item -ItemType Directory (Split-Path $keep) -Force | Out-Null
+            Copy-Item -LiteralPath $full $keep -Force
+        }
+        if ($was -eq 'missing') { Remove-Item -LiteralPath $full -Force -ErrorAction SilentlyContinue }
+        else { Copy-Item -LiteralPath (Join-Path $protStash $f) $full -Force }
+    }
+
     $report = 'none found: the coder did not finish with a REPORT block.'
     if ($logText) {
         $at = $logText.LastIndexOf('REPORT')
@@ -247,6 +297,7 @@ try {
         "- Run: $status, $minutes min"
         "- Changed (in the order): $(if ($kept) { $kept -join ', ' } else { 'nothing' })"
         "- Outside the order: $(if ($stray) { ($stray -join ', ') + $(if ($KeepStray) { ' (kept)' } else { ' (put back)' }) } else { 'nothing' })"
+        "- Protected files changed: $(if ($protChanged) { ($protChanged -join ', ') + " (put back; changed copies in $name.protected/)" } else { 'none' })"
         "- Transcript: $log"
         ''
         '## Diff stat (tracked files)'
@@ -266,7 +317,8 @@ try {
     Write-Output $result
     Write-Output "LOCAL-CODER: result written to $resultPath"
 
-    if ($modelError) { $exitCode = 3 }
+    if ($protChanged.Count -gt 0) { $exitCode = 6 }
+    elseif ($modelError) { $exitCode = 3 }
     elseif ($status -ne 'finished') { $exitCode = 1 }
     elseif ($stray.Count -gt 0) { $exitCode = 2 }
 } finally {
