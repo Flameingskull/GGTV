@@ -32,10 +32,10 @@ re-read a file you created or changed and it matches the order, report `done`, n
   braces balance.
 - **No git, no `gh`, no internet.** Never commit, push, reset, stash or change branches. The other agents handle that.
   To list files, use `git ls-files <path>` or your glob tool; `find` isn't allowed (#78). To search, use your grep
-  tool. `git` and `rg` commands containing a quote, a backtick, `^`, `$` or `%` are refused (write `HEAD~1`,
-  not `HEAD^`), and so are the options that run another
-  program or write a file (`rg --pre`, `--hostname-bin`, `-z`; `git --output`, `--ext-diff`, `git grep -O`), and
-  any edit under `.git/` (#93).
+  tool: `rg` and `git grep` are refused. `git` commands containing a quote, a backtick, `(`, `@`, `^`, `$` or `%`
+  are refused (write `HEAD~1`, not `HEAD^`), and so are the options that run another program or write a file
+  (`git --output`, `--ext-diff`), and any edit under `.git/` (#93). Every command containing `>`, `(` or `@` is
+  refused: change files only with your edit tool, never by redirecting output.
 - Don't edit `CLAUDE.md`, `AGENTS.md`, `opencode.json`, anything in `.claude/`, `docs/`, `RELEASE_NOTES.md`,
   `README.md`, `.github/workflows/build.yml`, or any key, keystore or secrets file.
 
