@@ -173,5 +173,19 @@ describe('runMigrations', () => {
     db.close();
   });
 
+  it('refuses a migration added below the database schema version and changes nothing', () => {
+    const db = new Database(dbPath);
+    const third: Migration = { version: 3, name: 'shows_rating', sql: 'ALTER TABLE shows ADD COLUMN rating TEXT' };
+    runMigrations(db, [first, third]);
+    expect(() => runMigrations(db, [first, second, third])).toThrow(
+      "Migration 2 (shows_year) was never applied but is below the database's schema version 3. " +
+        'Give it a version above every shipped migration instead; the data has not been changed.',
+    );
+    expect(versions(db)).toEqual([1, 3]);
+    const columns = db.prepare('PRAGMA table_info(shows)').all() as { name: string }[];
+    expect(columns.map((column) => column.name)).toEqual(['id', 'title', 'rating']);
+    db.close();
+  });
+
   // END OF TESTS
 });

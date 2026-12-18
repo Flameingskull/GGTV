@@ -49,6 +49,16 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
       );
     }
   }
+  // A migration added below the database's version would be skipped here but run on new installs (#76): refuse it.
+  const unapplied = migrations.find(
+    (migration) => migration.version <= latest && !recorded.some((entry) => entry.version === migration.version),
+  );
+  if (unapplied !== undefined) {
+    throw new Error(
+      `Migration ${unapplied.version} (${unapplied.name}) was never applied but is below the database's schema ` +
+        `version ${latest}. Give it a version above every shipped migration instead; the data has not been changed.`,
+    );
+  }
   const record = db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)');
   const applied: number[] = [];
   // With foreign keys on, rebuilding a table (copy, drop, rename) deletes the rows that point at it, and SQLite ignores the
