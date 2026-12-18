@@ -1,23 +1,31 @@
 ## Overview
 
-A maintenance release. GGTV's automated checks now build and test on exactly the Node.js version the image runs, and
-the development workflow guards its own settings more tightly. Nothing changes for a running install, and there are
-still no channels to create.
+This release lays the foundation the channel features are built on. GGTV now creates its full data store on first
+start, or when it updates from an earlier release, keeping everything already stored. It also refuses to start if
+its built-in list of database changes doesn't match what your database has already been through. Nothing you can see
+changes yet: the channel and settings screens build on this in later releases.
 
 ## Improved
 
-- **Checks run on the image's own Node.js version.** Every check and release build now installs Node.js 22.23.5, the
-  version the GGTV image ships, read from one `.nvmrc` file, so a test pass means the same Node.js the image runs.
-  A future Node.js update changes the image and that file together. (#94)
+- **The full data store is in place.** GGTV now creates the tables for channels, queue overrides, viewing sessions,
+  playlist mirrors, the activity log, metadata overrides and settings, on first start or on update. Everything an
+  earlier release stored is kept. (#17)
+- **Settings have built-in defaults.** Each setting has a default and a short explanation, ready for the Settings
+  screen: the played threshold is 90%, the guide horizon 12 hours, and the activity log is kept for 90 days. (#17)
+- **Safer updates.** If the database changes built into GGTV don't match the ones your database has already been
+  through (a damaged or hand-edited build), GGTV refuses to start, with a clear message, before it touches your data.
+  (#76)
 
 ## Internal
 
-- **The coding workflow protects its own settings.** If an automated coding run changes one of the workflow's
-  protected files (its permissions, its instructions or the repository's git settings), the run now fails and the
-  file is put back. (#134)
+- **Checks guard the Node.js version.** Every build now checks that the Node.js version it is tested on is the one the
+  container image ships, and fails with both versions named if they differ. (#137)
+- **Stricter code checks.** The build now rejects unchecked null shortcuts anywhere in the code, and mistakes in how
+  the web interface's screens track what they depend on. (#73)
 
 ## Known limitations
 
+- The Jellyfin API key isn't stored encrypted yet. That part of the data store is still to come (#17).
 - GGTV doesn't yet refuse a Jellyfin server older than 12.4.0 when it connects: the connection check that will do
   this is tracked in #52.
 - The test mode's stream playlist contains the Jellyfin API key in every segment address, and it answers anyone on

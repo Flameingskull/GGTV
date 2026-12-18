@@ -5,7 +5,10 @@
 > Build gate 0.1.2: 6 functions checked.
 > Audited 2026-11-27 against 0.1.1. Files read in full: 13 of 13 (build gate scope).
 > Audited 2026-12-06 against 0.1.2 (gate): app.ts, config.ts, index.ts and tooling/format.test.ts read in full.
-> Results: 19 Proved, 5 Read OK, 2 Fails, 2 Gap, 1 Not checked.
+> Build gate 0.1.5: 24 functions checked.
+> Audited 2026-12-18 against 0.1.5 (gate, commit 43bd345): the changed db and tooling files read in full; the #73 lint
+> rows cover eslint.config.js (a build-release file with no function ledger of its own).
+> Results: 37 Proved, 9 Read OK, 2 Fails, 4 Gap, 1 Not checked.
 
 ## Files
 
@@ -18,6 +21,10 @@
 | server/src/db/migrate.ts | Yes |
 | server/src/db/migrate.test.ts | Yes |
 | server/src/db/migrations.ts | Yes |
+| server/src/db/migrations.test.ts | Yes |
+| server/src/db/schema.test.ts | Yes |
+| server/src/db/settings.ts | Yes |
+| server/src/db/settings.test.ts | Yes |
 | server/src/db/open.ts | Yes |
 | server/src/db/open.test.ts | Yes |
 | server/src/index.ts | Yes |
@@ -25,6 +32,7 @@
 | server/src/release/compose.test.ts | Yes |
 | server/src/release/write-compose.ts | Yes |
 | server/src/tooling/format.test.ts | Yes |
+| server/src/tooling/node-version.test.ts | Yes |
 
 ## Functions
 
@@ -44,8 +52,32 @@
 | A failing migration is rolled back | Nothing recorded, schema and rows unchanged | server/src/db/migrate.ts:37 | Proved | migrate.test.ts:64 | |
 | A database newer than the build is refused | Throws with a clear reason, data unchanged | server/src/db/migrate.ts:25 | Proved | migrate.test.ts:77 | |
 | Out-of-order or duplicate migration list rejected | Throws before touching the database | server/src/db/migrate.ts:12 | Proved | migrate.test.ts:85 (out of order). A duplicate takes the same `<=` branch, read only | |
-| Migration 1, app_info | A key/value table | server/src/db/migrations.ts:7 | Proved | open.test.ts:19 and open.test.ts:31 read and write it | |
-| Start failure message and exit | "error:" line with the path and reason, exit 1 | server/src/index.ts:8 | Read OK | The hint at index.ts:14 is the same for every cause, including a downgrade, where the reason line gives the right action | |
+| Migration 1, app_info | A key/value table | server/src/db/migrations.ts:7 | Proved | open.test.ts:19 and open.test.ts:31 read and write it; its fingerprint is pinned by migrations.test.ts:21 (gate 0.1.5) | |
+| Start failure message and exit | "error:" line with the path and reason, exit 1 | server/src/index.ts:8 | Read OK | The hint at index.ts:15 is the same for every cause, including a downgrade and (0.1.5) a renamed or missing shipped migration, where the reason line gives the action; CI's fingerprint test stops those builds before release | |
+| A renamed shipped migration stops start-up | Throws "Shipped migration N was renamed from A to B...", nothing applied or changed | server/src/db/migrate.ts:45 | Proved | migrate.test.ts:153 asserts the exact message, versions still [1] and the table's columns unchanged. Followed to index.ts:9-16 (prints it, exits 1) | |
+| A shipped migration left out of the build stops start-up | Throws "Shipped migration N (name) is missing...", nothing applied | server/src/db/migrate.ts:39 | Proved | migrate.test.ts:166 | |
+| Editing a shipped migration fails CI | Any change to a migration's version, name or SQL fails the check | server/src/db/migrations.test.ts:21 | Proved | SHA-256 of version, name and SQL per migration against pinned values (migrations.test.ts:9-14); a new migration also fails until its value is added. Values not recomputed here: CI confirms | |
+| A migration added below the newest applied version | Refused, like a rename: the list no longer matches what the database ran | server/src/db/migrate.ts:59-61 | Gap | Versions needn't be consecutive (migrate.ts:12-18 checks order only), and the #76 check looks up only recorded versions, so a version inserted below `latest` is skipped at migrate.ts:60 with no error on existing installs while new installs run it. Gate 0.1.5 F2 | #76 (fixed in the gate fix round, order 76-gate1, test "refuses a migration added below the database schema version"; not re-audited) |
+| Migration 2, channels | Channel table with the design's key fields (v2: banded number, tvg-id, guide category, owner favourited); rules stored as valid JSON; tvg-id never all digits; number and tvg-id unique | server/src/db/migrations.ts:13 | Proved | schema.test.ts:75 refuses rules 'not json' and tvg-id '105', stores and reads back '{"all":[]}'. Logo and schedule fields move to later tables in design v2 ("Data model changes") | |
+| Migration 3, queue overrides, viewing sessions, mirror playlists | Deleting a channel removes its overrides and sessions; refused while it has mirror playlists | server/src/db/migrations.ts:37 | Proved | schema.test.ts:47 (FOREIGN KEY failure with a playlist, cascade after it is removed) | |
+| Migration 4, activity log, metadata overrides, settings | The three tables with the design's fields; source only lookup or manual | server/src/db/migrations.ts:73 | Proved | schema.test.ts:75 writes a log entry, an override and a setting | |
+| A 0.1.1 install with records upgrades to 0.1.5 | Migrations 2-4 applied, every app_info row kept | server/src/db/migrations.ts:6 | Proved | schema.test.ts:31 (applied [2, 3, 4], both rows kept); open.test.ts:31 for a second start | |
+| No library contents or watch history stored | No such tables | server/src/db/migrations.ts:6 | Proved | schema.test.ts:75 asserts the exact table list. activity_log holds GGTV's own writes for undo (migrations.ts:75-76) | |
+| Every setting has a label, a valid default and a one-line explanation | One line, ending in a full stop; default passes its own rules; keys unique | server/src/db/settings.ts:17 | Proved | settings.test.ts:23. Three settings registered; none has a reader yet and no route or GUI lists them (data layer only) | |
+| Read an unset setting | Its default | server/src/db/settings.ts:78 | Proved | settings.test.ts:33 | |
+| Store a setting | Kept after the database is opened again; updated_at set | server/src/db/settings.ts:94 | Proved | settings.test.ts:40 | |
+| Reset a setting | Back to its default, stored row removed | server/src/db/settings.ts:107 | Proved | settings.test.ts:40 (count 0 after reset) | |
+| An unknown setting | "There is no setting called X." for read, store and reset | server/src/db/settings.ts:53 | Proved | settings.test.ts:58 | |
+| A bad value | Refused with a sentence (below min, above max, a fraction, wrong type, not on/off), stored value kept | server/src/db/settings.ts:62 | Proved | settings.test.ts:64 | |
+| A stored value that no longer fits | Read as the default | server/src/db/settings.ts:84-90 | Proved | settings.test.ts:76 (wrong type and unparseable JSON) | |
+| List every setting | Label, value, default, explanation and whether it's the default, in registry order | server/src/db/settings.ts:113 | Proved | settings.test.ts:33, settings.test.ts:40 (exact object) | |
+| The Jellyfin API key stored encrypted | Encrypted with a per-install key file in /data, never plain text; raw row isn't the key | server/src/db/settings.ts | Gap | Not built: no secret setting kind, no key file, no Jellyfin URL or API key setting (#17 criterion 3; design lines 160 and 212). Gate 0.1.5 F1 | #17 (criterion 3, still open: slice B) |
+| .nvmrc and the Dockerfile's Node version agree | Check fails, naming both versions, when they differ | server/src/tooling/node-version.test.ts:31 | Proved | node-version.test.ts:31 on the real files (both 22.23.5 at 43bd345); node-version.test.ts:35 asserts the message for a drifted stage either way | |
+| One exact Node version in .nvmrc and in both Dockerfile stages | x.y.z in .nvmrc; at least two exact `FROM node:x.y.z-` lines | server/src/tooling/node-version.test.ts:23 | Proved | node-version.test.ts:23, node-version.test.ts:27 (a floating tag isn't counted, node-version.test.ts:35) | |
+| Dependabot's Docker note | Says a Node bump needs .nvmrc set to match and the check fails until it is | .github/dependabot.yml:44-45 | Read OK | Text matches the test's behaviour | |
+| Dependabot moves the hooks plugin with the lint packages | eslint-plugin-react-hooks in the typescript-and-lint group | .github/dependabot.yml:32 | Read OK | | |
+| Lint forbids `!` non-null assertions | `npm run lint` reports no-non-null-assertion as an error, every file | eslint.config.js:10 | Read OK | Local stdin probe on 43bd345 (no file written) reported the error; `eslint .` exit 0. No test | |
+| Lint checks React hooks in the GUI | rules-of-hooks and the recommended hook rules on web/src, a missing effect dependency an error | eslint.config.js:12-13 | Read OK | Local stdin probe reported react-hooks/exhaustive-deps as an error; print-config on web/src/App.tsx shows it at 2; the repository lints clean. No test | |
 | Serve on 0.0.0.0:8410 | The API and GUI answer on port 8410 | server/src/index.ts:32 | Proved | smoke-image.sh:26 and smoke-image.sh:34 against the built image | |
 | Graceful stop on SIGTERM or SIGINT | Finish requests, close the database, exit 0 | server/src/index.ts:23 | Read OK | Node is PID 1 through the entrypoint's exec chain (docker-entrypoint.sh:10), so the handler gets docker stop's SIGTERM. No test drives it | |
 | Release compose file contents | Pinned image, 8410, ./ggtv-data:/data, external jellyfin network, unless-stopped | server/src/release/compose.ts:7 | Proved | compose.test.ts:8, compose.test.ts:14, compose.test.ts:19, compose.test.ts:25 | |

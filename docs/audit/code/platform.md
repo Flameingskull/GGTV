@@ -3,8 +3,11 @@
 > No full audit yet: rows from build gates only.
 > Build gate 0.1.1: 21 functions checked.
 > Build gate 0.1.2: 5 functions checked (app.ts, config.ts, index.ts and format.test.ts read in full in snapshot 5da0142).
+> Build gate 0.1.5: 19 functions checked (snapshot 43bd345; migrate.ts, migrate.test.ts, migrations.ts,
+> migrations.test.ts, schema.test.ts, settings.ts, settings.test.ts, node-version.test.ts, open.ts and index.ts read
+> in full; migration fingerprints recomputed from the snapshot and matched).
 > Audited 2026-11-27 against 0.1.1 (build gate). Files read in full: 13 of 13 changed (the area's only files so far).
-> Results: 16 Verified, 5 Read OK, 0 Defect, 3 Risk, 2 Improve, 0 Not checked.
+> Results: 27 Verified, 6 Read OK, 0 Defect, 3 Risk, 3 Improve, 0 Not checked.
 
 ## Files
 
@@ -17,13 +20,18 @@
 | server/src/db/migrate.ts | Yes |
 | server/src/db/migrate.test.ts | Yes |
 | server/src/db/migrations.ts | Yes |
+| server/src/db/migrations.test.ts | Yes |
 | server/src/db/open.ts | Yes |
 | server/src/db/open.test.ts | Yes |
+| server/src/db/schema.test.ts | Yes |
+| server/src/db/settings.ts | Yes |
+| server/src/db/settings.test.ts | Yes |
 | server/src/index.ts | Yes |
 | server/src/release/compose.ts | Yes |
 | server/src/release/compose.test.ts | Yes |
 | server/src/release/write-compose.ts | Yes |
 | server/src/tooling/format.test.ts | Yes |
+| server/src/tooling/node-version.test.ts | Yes |
 
 ## Checks
 
@@ -41,12 +49,25 @@
 | shutdown on SIGTERM/SIGINT | Lifecycle | server/src/index.ts:23-30 | Read OK | Node is PID 1 after the entrypoint's exec chain, so it gets SIGTERM; app.close then db.close. A rejected app.close or a failed listen exits 1 with a stack trace (WAL keeps committed data). No test | |
 | openDatabase first start and second start | Data safety | server/src/db/open.ts:14-28 | Verified | open.test.ts "creates the folder, the file and the schema", "applies nothing on a second start and keeps every row" | |
 | openDatabase closes the handle on failure | Failure | server/src/db/open.ts:24-27 | Read OK | try/catch closes and rethrows; no test | |
-| foreign_keys ON before migrations run in transactions | Data safety | server/src/db/open.ts:19-20, server/src/db/migrate.ts:37-41 | Risk | PRAGMA foreign_keys is a no-op inside the runner's transaction; SQLite's table-rebuild procedure then cascade-deletes child rows (traced: 2 items -> 0); gate 0.1.1 F1 | #11 (fix round in 0.1.1's gate) |
+| foreign_keys ON before migrations run in transactions | Data safety | server/src/db/open.ts:19-20, server/src/db/migrate.ts:54-76 | Verified | Gate 0.1.5: the runner turns foreign keys off outside the transactions, runs `foreign_key_check` before each commit and restores the setting in `finally`; migrate.test.ts "keeps child rows when a migration rebuilds a referenced table" (2 items kept, pragma back to 1) and "rolls back a migration that leaves a broken reference". Was Risk (gate 0.1.1 F1) | #11 |
 | runMigrations order check | Logic | server/src/db/migrate.ts:12-18 | Verified | migrate.test.ts "rejects migrations listed out of order"; `<=` also rejects duplicates | |
-| runMigrations apply all, apply none, apply only new | Data safety | server/src/db/migrate.ts:31-44 | Verified | migrate.test.ts "applies every migration in order", "applies nothing on a second run and keeps every row", "applies only a new migration and keeps every row" | |
-| runMigrations rollback of a failing migration | Data safety | server/src/db/migrate.ts:37-41 | Verified | migrate.test.ts "rolls back a failing migration and records nothing for it" (column and row count asserted) | |
+| runMigrations apply all, apply none, apply only new | Data safety | server/src/db/migrate.ts:52-77 | Verified | migrate.test.ts "applies every migration in order", "applies nothing on a second run and keeps every row", "applies only a new migration and keeps every row" (lines moved in gate 0.1.5) | |
+| runMigrations rollback of a failing migration | Data safety | server/src/db/migrate.ts:63-71 | Verified | migrate.test.ts "rolls back a failing migration and records nothing for it" (column and row count asserted) | |
 | runMigrations refuses a newer database | Data safety | server/src/db/migrate.ts:22-30 | Verified | migrate.test.ts "refuses a database newer than the code and leaves it unchanged" | |
-| Shipped migration integrity (edited or renamed entry) | Structure, rule 1 | server/src/db/migrate.ts:22-36, server/src/db/migrations.ts:6-13 | Improve | Only MAX(version) is compared; an edited shipped migration makes old and new installs drift silently; gate 0.1.1 F12 | #76 |
+| Shipped migration integrity (edited, renamed or removed entry) | Structure, rule 1 | server/src/db/migrate.ts:31-51, server/src/db/migrations.test.ts:9-25 | Verified | Gate 0.1.5: start-up compares every recorded version and name before any write; migrate.test.ts "refuses a renamed shipped migration and changes nothing" (versions and columns unchanged) and "refuses a list that leaves out a shipped migration"; migrations.test.ts fingerprints version, name and SQL (all four recomputed from the snapshot and matched; migration 1 unchanged since 53ce180, so no install trips it). An inserted earlier version fails closed (reused number: name check; fraction: `INTEGER PRIMARY KEY` refuses it). Was Improve (gate 0.1.1 F12) | #76 |
+| Shipped-migration fingerprints can be changed in the same diff as the SQL | Structure, rule 1, build gates | server/src/db/migrations.test.ts:9-14, .claude/project.json:37-41 | Risk | The only `protected` migration rule covers migration 1 in migrations.ts; editing migration 2's SQL and pasting the new hash (the test prints it) passes CI and the diff check, and start-up compares names only; gate 0.1.5 F1 | #76 (fixed: protected rule on the fingerprint lines in .claude/project.json, added after the 0.1.5 release) |
+| Migration 2 `channels` | Data safety, logic | server/src/db/migrations.ts:13-35 | Verified | schema.test.ts "stores rules as JSON ...": `not json` and an all-digit `tvg_id` ('105') refused by CHECK, `{"all":[]}` stored; `number` and `tvg_id` UNIQUE; `GLOB '*[^0-9]*'` also refuses '' | |
+| Migration 3 queue overrides, viewing sessions, mirror playlists | Data safety | server/src/db/migrations.ts:36-71 | Verified | schema.test.ts "prevents deleting a channel that has mirror playlists and removes overrides and sessions" (FOREIGN KEY failure, then cascade to 0 rows); FK indexes: the UNIQUE and PRIMARY KEY on queue_overrides and mirror_playlists start with channel_id; viewing_sessions.channel_id has none (a scan per channel delete, small table) | |
+| Migration 4 activity log, metadata overrides, settings; no library or watch-history tables | Data safety, privacy | server/src/db/migrations.ts:72-104 | Verified | schema.test.ts "stores rules as JSON, a log entry, an override and a setting, and nothing about libraries or history" asserts the exact table list; `activity_log_at` index serves retention pruning | |
+| Upgrade from a 0.1.1 database through every migration | Data safety, rule 1 | server/src/db/schema.test.ts:31-45 | Verified | "keeps every record of a 0.1.1 install through every later migration": two app_info rows kept, applied `[2, 3, 4]`; each migration in its own transaction, so a crash between them resumes at the next start | |
+| New tables at real size | Performance | server/src/db/migrations.ts:13-104 | Read OK | One index on `activity_log (at)`; no table keeps library contents; TEXT ISO timestamps in UTC sort correctly | |
+| SETTINGS registry (label, valid default, one-line explanation, unique keys) | Project rules (no hidden settings) | server/src/db/settings.ts:16-42 | Verified | settings.test.ts "gives every setting a label, a valid default and a one-line explanation" | |
+| settingProblem | Logic | server/src/db/settings.ts:62-76 | Verified | settings.test.ts "refuses a bad value with a reason and keeps the stored one": over max, under min, 85.5, a string, a number for a boolean; `Number.isInteger` also refuses NaN and Infinity | |
+| getSetting (unset, stored, unparseable, out of rules) | Logic, failure | server/src/db/settings.ts:78-91 | Verified | settings.test.ts "reads every unset setting as its default", "keeps a stored value after the database is opened again ...", "reads a stored value that no longer fits its rules as the default" | |
+| setSetting, resetSetting, listSettings | Data safety | server/src/db/settings.ts:94-127 | Verified | settings.test.ts: upsert survives a reopen, reset deletes the row (count 0), unknown key refused by all three, a refused value leaves the stored one; one statement each, so atomic | |
+| Stored setting dropped silently when its key or rules change | Data safety, project rules | server/src/db/settings.ts:17,78-91,113-127 | Improve | A narrowed range or a renamed key makes the stored choice read as the default with `isDefault: true`, nothing logged or shown; no snapshot guards shipped keys; gate 0.1.5 F2 | #141 |
+| node-version.test.ts (.nvmrc vs Dockerfile FROM lines) | Tests, build repeatability | server/src/tooling/node-version.test.ts:1-43 | Verified | Compares both `FROM node:x.y.z-` lines with `.nvmrc` and names both versions; its own test feeds a drifted Dockerfile both ways; a floating tag, a lowercase `from` or a `v` prefix fails closed (count or format test); both workflows install from `.nvmrc` | #137 |
+| Start-up error hint for schema refusals | Failure (error a person can act on) | server/src/index.ts:13-16, server/src/db/migrate.ts:39-50 | Improve | Every openDatabase error ends with the "/data is not mounted" hint, including the new renamed/missing-migration and the newer-database refusals, whose text also speaks to a developer; already there; gate 0.1.5 F3 | #142 |
 | composeFile (version pin, port, volume, network, restart, refusals) | Logic | server/src/release/compose.ts:7-31 | Verified | compose.test.ts, five tests including five refused versions; `docker compose config` in ci-build.sh release | |
 | Compose file requires an external `jellyfin` network | Lifecycle (first start) | server/src/release/compose.ts:14,23,26-28 | Risk | A host-networked or differently named Jellyfin setup can't `docker compose up`; owner decision; gate 0.1.1 F6 | #72 |
 | write-compose.ts | Failure | server/src/release/write-compose.ts:6-12 | Read OK | Usage error exits 2; a bad version throws and exits 1, failing the step. Run only in release mode (gate 0.1.1 F4) | |
