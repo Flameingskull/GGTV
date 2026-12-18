@@ -21,6 +21,7 @@ server/src/release/compose.ts
 server/src/release/compose.test.ts
 server/src/release/write-compose.ts
 server/src/tooling/format.test.ts
+server/src/tooling/node-version.test.ts
 
 [gui]
 web/src/main.tsx
