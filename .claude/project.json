@@ -38,6 +38,12 @@
       "paths": ["server/src/db/migrations.ts"],
       "pattern": "version: 1,|CREATE TABLE app_info",
       "message": "touches shipped migration 1 (standing rule 1: add a new migration instead)"
+    },
+    {
+      "_note": "Gate 0.1.5 F1 (#76). Each build that ships a migration widens the class ([1-5], ...) after its release.",
+      "paths": ["server/src/db/migrations.test.ts"],
+      "pattern": "^\\s+[1-4]: '",
+      "message": "touches a shipped migration's fingerprint (standing rule 1: add a new migration instead)"
     }
   ],
 
