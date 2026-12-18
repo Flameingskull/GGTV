@@ -28,6 +28,27 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
         'Install the newer GGTV release again; the data has not been changed.',
     );
   }
+  // A shipped migration never changes (#76): an install that already ran it would keep the old schema while new
+  // installs get the new one. So stop, before anything changes, when the list no longer matches what this database ran.
+  const recorded = db.prepare('SELECT version, name FROM schema_migrations ORDER BY version').all() as {
+    version: number;
+    name: string;
+  }[];
+  for (const entry of recorded) {
+    const shipped = migrations.find((migration) => migration.version === entry.version);
+    if (shipped === undefined) {
+      throw new Error(
+        `Shipped migration ${entry.version} (${entry.name}) is missing from this GGTV build. ` +
+          'Put it back and add a new migration instead.',
+      );
+    }
+    if (shipped.name !== entry.name) {
+      throw new Error(
+        `Shipped migration ${entry.version} was renamed from ${entry.name} to ${shipped.name}. ` +
+          'Put the old migration back and add a new one instead.',
+      );
+    }
+  }
   const record = db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)');
   const applied: number[] = [];
   // With foreign keys on, rebuilding a table (copy, drop, rename) deletes the rows that point at it, and SQLite ignores the

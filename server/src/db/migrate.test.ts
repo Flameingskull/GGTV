@@ -150,5 +150,28 @@ describe('runMigrations', () => {
     db.close();
   });
 
+  it('refuses a renamed shipped migration and changes nothing', () => {
+    const db = new Database(dbPath);
+    runMigrations(db, [first]);
+    const renamed: Migration = { ...first, name: 'renamed' };
+    expect(() => runMigrations(db, [renamed, second])).toThrow(
+      'Shipped migration 1 was renamed from shows to renamed. Put the old migration back and add a new one instead.',
+    );
+    expect(versions(db)).toEqual([1]);
+    const columns = db.prepare('PRAGMA table_info(shows)').all() as { name: string }[];
+    expect(columns.map((column) => column.name)).toEqual(['id', 'title']);
+    db.close();
+  });
+
+  it('refuses a list that leaves out a shipped migration', () => {
+    const db = new Database(dbPath);
+    runMigrations(db, [first, second]);
+    expect(() => runMigrations(db, [second])).toThrow(
+      'Shipped migration 1 (shows) is missing from this GGTV build. Put it back and add a new migration instead.',
+    );
+    expect(versions(db)).toEqual([1, 2]);
+    db.close();
+  });
+
   // END OF TESTS
 });

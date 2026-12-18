@@ -15,6 +15,10 @@ server/src/app.test.ts
 server/src/db/migrate.ts
 server/src/db/migrate.test.ts
 server/src/db/migrations.ts
+server/src/db/migrations.test.ts
+server/src/db/schema.test.ts
+server/src/db/settings.ts
+server/src/db/settings.test.ts
 server/src/db/open.ts
 server/src/db/open.test.ts
 server/src/release/compose.ts
