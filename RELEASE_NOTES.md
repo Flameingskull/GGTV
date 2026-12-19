@@ -1,20 +1,23 @@
 ## Overview
 
-A small release that makes GGTV's start-up errors say what actually went wrong. When GGTV refuses to start because
-its database belongs to a different release, it now tells you your data hasn't been changed and what to do, instead
-of pointing you at the `/data` folder. Nothing changes for a running install: there are still no channels to create.
+A small release that finishes the work on GGTV's start-up errors. Every reason GGTV can stop at start-up because of
+its database now ends with a step you can take. Nothing changes for a running install: there are still no channels to
+create.
 
 ## Improved
 
-- **Clearer messages when GGTV refuses to start.** If your database doesn't match the release you're starting (a
-  database change this release expects is missing or renamed, or one was added out of order), the log now shows one
-  line that says the data has not been changed and to install the release you were running before. (#142)
-- **The `/data` hint only when it applies.** The advice to check that `/data` is mounted and writable now appears only
-  for real folder or file problems: the database can't be opened, permission is refused, the disk is read-only or
-  full, or a read or write fails. (#142)
+- **A next step for every start-up database failure.** If GGTV can't open or update its database for a reason that
+  isn't a folder or disk problem or a version mismatch (for example a second GGTV container using the same `/data`, or
+  a damaged database file), the log now ends with what to do: don't go back to an older release, and report the line
+  above as a GGTV bug. (#147)
+- **A failed database update says where things stand.** If a database update fails while GGTV starts, the log names
+  the update, says it was undone, and gives the schema version the database is now at. A failure caused by a full or
+  unwritable disk still points you at the `/data` folder. (#147)
 
 ## Known limitations
 
+- The message for a database change added out of order still includes developer wording; it will match the other
+  version-mismatch messages in a later release (#145).
 - The Jellyfin API key isn't stored encrypted yet. That part of the data store is still to come (#17).
 - GGTV doesn't yet refuse a Jellyfin server older than 12.4.0 when it connects: the connection check that will do
   this is tracked in #52.

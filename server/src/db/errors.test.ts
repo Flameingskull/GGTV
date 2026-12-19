@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { MOUNT_HINT, databaseErrorLines } from './errors.js';
+import { MOUNT_HINT, REPORT_HINT, databaseErrorLines } from './errors.js';
 import { runMigrations, type Migration } from './migrate.js';
 import { openDatabase } from './open.js';
 
@@ -29,8 +29,9 @@ describe('databaseErrorLines', () => {
     for (const code of ['EACCES', 'EROFS', 'ENOSPC', 'SQLITE_READONLY_DBMOVED', 'SQLITE_IOERR_WRITE']) {
       expect(lines(fail(code))).toEqual([`${start}x`, MOUNT_HINT]);
     }
-    expect(lines(fail('SQLITE_CORRUPT'))).toEqual([`${start}x`]);
-    expect(databaseErrorLines('/data/ggtv.db', 'disk gone')).toEqual([`${start}disk gone`]);
+    expect(lines(fail('SQLITE_CORRUPT'))).toEqual([`${start}x`, REPORT_HINT]);
+    expect(lines(fail('SQLITE_BUSY'))).toEqual([`${start}x`, REPORT_HINT]);
+    expect(databaseErrorLines('/data/ggtv.db', 'disk gone')).toEqual([`${start}disk gone`, REPORT_HINT]);
     // A folder can't be made inside this test file, so openDatabase fails the way a missing mount does.
     expect(lines(() => openDatabase(join(fileURLToPath(import.meta.url), 'data', 'ggtv.db'), '0.1.6'))).toContain(
       MOUNT_HINT,
@@ -55,5 +56,32 @@ describe('databaseErrorLines', () => {
     ]);
     db.close();
     below.close();
+  });
+
+  it('says where the database stands after a failed migration', () => {
+    const broken: Migration = { version: 3, name: 'broken', sql: 'NOT SQL;' };
+    const db = new Database(':memory:');
+    runMigrations(db, [one]);
+    const first = lines(() => runMigrations(db, [one, two, broken]));
+    expect(first).toHaveLength(2);
+    expect(first[0]).toContain('Migration 3 (broken) failed and was undone');
+    expect(first[0]).toContain('The database stays at schema version 2.');
+    expect(first[1]).toBe(REPORT_HINT);
+    expect(db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get()).toEqual({ v: 2 });
+    const again = lines(() => runMigrations(db, [one, two, broken]));
+    expect(again[0]).toContain('The database stays at schema version 2.');
+    expect(again[1]).toBe(REPORT_HINT);
+    let caught: unknown;
+    try {
+      runMigrations(db, [one, two, broken]);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({ code: 'SQLITE_ERROR' });
+    const renamed = new Database(':memory:');
+    runMigrations(renamed, [one]);
+    expect(lines(() => runMigrations(renamed, [{ ...one, name: 'series' }]))).toHaveLength(1);
+    db.close();
+    renamed.close();
   });
 });

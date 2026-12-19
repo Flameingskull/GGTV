@@ -6,6 +6,9 @@ export interface Migration {
   sql: string;
 }
 
+// Thrown when this build's migration list doesn't match what the database ran. Nothing has changed when it is thrown.
+export class SchemaRefusal extends Error {}
+
 // Forward-only migrations (#11): each runs once, in version order, inside its own transaction, so a failure leaves the
 // database exactly as it was. Returns the versions this call applied.
 export function runMigrations(db: Database.Database, migrations: readonly Migration[]): number[] {
@@ -23,7 +26,7 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
   const latest = row.latest ?? 0;
   const newest = migrations.length > 0 ? migrations[migrations.length - 1].version : 0;
   if (latest > newest) {
-    throw new Error(
+    throw new SchemaRefusal(
       `The database is at schema version ${latest}, newer than this GGTV build supports (${newest}). ` +
         'Install the newer GGTV release again; the data has not been changed.',
     );
@@ -37,14 +40,14 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
   for (const entry of recorded) {
     const shipped = migrations.find((migration) => migration.version === entry.version);
     if (shipped === undefined) {
-      throw new Error(
+      throw new SchemaRefusal(
         `Shipped migration ${entry.version} (${entry.name}) is missing from this GGTV build. ` +
           "This GGTV build doesn't match the database; the data has not been changed. " +
           'Install the release you were running before.',
       );
     }
     if (shipped.name !== entry.name) {
-      throw new Error(
+      throw new SchemaRefusal(
         `Shipped migration ${entry.version} was renamed from ${entry.name} to ${shipped.name}. ` +
           "This GGTV build doesn't match the database; the data has not been changed. " +
           'Install the release you were running before.',
@@ -56,7 +59,7 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
     (migration) => migration.version <= latest && !recorded.some((entry) => entry.version === migration.version),
   );
   if (unapplied !== undefined) {
-    throw new Error(
+    throw new SchemaRefusal(
       `Migration ${unapplied.version} (${unapplied.name}) was never applied but is below the database's schema ` +
         `version ${latest}. Give it a version above every shipped migration instead; ` +
         'the data has not been changed. Install the release you were running before.',
@@ -81,7 +84,21 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
         }
         record.run(migration.version, migration.name, new Date().toISOString());
       });
-      apply();
+      try {
+        apply();
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        const current = applied.length > 0 ? applied[applied.length - 1] : latest;
+        const failed = new Error(
+          `Migration ${migration.version} (${migration.name}) failed and was undone: ${reason}. ` +
+            `The database stays at schema version ${current}.`,
+        );
+        const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+        if (code !== undefined) {
+          Object.assign(failed, { code });
+        }
+        throw failed;
+      }
       applied.push(migration.version);
     }
   } finally {
