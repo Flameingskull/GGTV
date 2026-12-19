@@ -21,6 +21,8 @@ server/src/db/settings.ts
 server/src/db/settings.test.ts
 server/src/db/open.ts
 server/src/db/open.test.ts
+server/src/db/errors.ts
+server/src/db/errors.test.ts
 server/src/release/compose.ts
 server/src/release/compose.test.ts
 server/src/release/write-compose.ts
