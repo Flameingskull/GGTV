@@ -1,18 +1,31 @@
 # GGTV
 
-GGTV gives each person on a Jellyfin server their own **continuation channels**: Live TV channels in Jellyfin's guide
-made only of what they've started but not finished, played in strict order, advancing only while someone is watching.
-It isn't broadcast TV, it never recommends anything you haven't started, and it records nothing. For clients without
-Live TV, each channel also gets an auto-updated Jellyfin playlist. Jellyfin delivers all the media: GGTV never
+GGTV gives each person on a Jellyfin server their own channels in Jellyfin's Live TV guide. The default kind is a
+**continuation channel**: only what they've started but not finished, played in strict order, advancing only while
+someone is watching. Each person can also build channels from their own rules, lists and libraries. It isn't
+broadcast TV, it never recommends anything of its own, and it records nothing. For clients without Live TV, each
+channel also gets an auto-updated Jellyfin playlist. Jellyfin delivers all the media: GGTV never
 stores, transcodes or streams video itself.
 
 ## Where it is now
 
-The first release is the foundation: GGTV runs as one container beside Jellyfin, keeps its data in a single SQLite
-file, and serves a small status page. It doesn't connect to Jellyfin or create channels yet. What comes next, in
-order, is in the roadmap (`docs/plans/2026-11-26-roadmap.md`): the Jellyfin connection and a feasibility test of the
-channel playback, then the queue engine, the channel list and guide, playback, watch-state tracking, the playlist
-mirror and the full settings GUI.
+GGTV is still in its foundation releases: it doesn't create channels yet. What's in place today:
+
+- **One container beside Jellyfin,** with its data in a single SQLite file and a small status page on port 8410.
+- **The connection to Jellyfin** that every later feature talks through, supporting Jellyfin 12.4.0 and later.
+- **A feasibility test mode,** off by default, that checks whether Jellyfin's Live TV plays a channel GGTV stitches
+  from Jellyfin's own video. What the first runs on a real server found is in `docs/FINDINGS.md`.
+- **The full data store** for channels, queues, viewing sessions, playlist mirrors, the activity log and settings
+  (each setting with a default and a one-line explanation), created on first start and kept on every update.
+- **Safe updates.** GGTV refuses to start, before it touches your data, if your database was written by a newer
+  release or doesn't match the database changes this release knows. The message says your data hasn't been changed
+  and what to do. A problem with the `/data` folder itself (missing, read-only or full) is reported as such.
+
+Design v2 (`docs/reference/2026-12-15-design-v2.md`) widens the purpose: besides "keep watching" channels, each person
+can build channels from their own media (start fresh, new arrivals, rewatch, watchlists, whole libraries), still with
+nothing GGTV invents. What comes next, in order, is in the roadmap (`docs/plans/2026-11-26-roadmap.md`): the encrypted
+API key and channel rules, then the queue engine, the channel list and guide, playback, watch-state tracking, the
+playlist mirror and the full settings GUI.
 
 ## Running it
 

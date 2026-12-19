@@ -62,7 +62,7 @@ order, issue, ledger, release note or log. It ran Jellyfin 12.4.0 on 2026-11-26.
    toolchain pieces that must move together go as one grouped PR. Never let an update touch a protected identifier,
    the signing setup, a release secret or `BUILD_OFFSET`.
 7. **Refresh the README every 5 releases.** Rewrite `README.md` so it matches the product as released, its purpose
-   and direction, and every other section. Last refresh: **0.1.1**. Next due: **0.1.6**. Every build
+   and direction, and every other section. Last refresh: **0.1.6**. Next due: **0.1.11**. Every build
    checks this in its release-notes step. These two versions are recorded only here.
 8. **Reviews and audits must be reliable.** Whether something works is checked by following it to its result, not by
    reading its text or layout, and only a test that drives it counts as proof.

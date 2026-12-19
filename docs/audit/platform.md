@@ -8,7 +8,10 @@
 > Build gate 0.1.5: 24 functions checked.
 > Audited 2026-12-18 against 0.1.5 (gate, commit 43bd345): the changed db and tooling files read in full; the #73 lint
 > rows cover eslint.config.js (a build-release file with no function ledger of its own).
-> Results: 37 Proved, 9 Read OK, 2 Fails, 4 Gap, 1 Not checked.
+> Build gate 0.1.6: 12 functions checked.
+> Audited 2026-12-19 against 0.1.6 (gate, commit a8508a9): db/errors.ts, db/errors.test.ts, db/migrate.ts,
+> db/migrate.test.ts and index.ts read in full (#142).
+> Results: 42 Proved, 9 Read OK, 2 Fails, 5 Gap, 1 Not checked.
 
 ## Files
 
@@ -18,6 +21,8 @@
 | server/src/app.test.ts | Yes |
 | server/src/config.ts | Yes |
 | server/src/config.test.ts | Yes |
+| server/src/db/errors.ts | Yes |
+| server/src/db/errors.test.ts | Yes |
 | server/src/db/migrate.ts | Yes |
 | server/src/db/migrate.test.ts | Yes |
 | server/src/db/migrations.ts | Yes |
@@ -46,18 +51,24 @@
 | Released image reports its own version | /healthz version equals the release tag | Dockerfile:21,27 to config.ts:21 to app.ts:31 | Gap | The chain reads right, but no test asserts it: smoke-image.sh:26 checks only r.ok, and app.test.ts:24 uses inject. Gate 0.1.1 F3 | #11 (fix round in 0.1.1's gate) |
 | First start creates the database | Folder, file, schema, WAL, created_with_version recorded | server/src/db/open.ts:14 | Proved | open.test.ts:19 | |
 | Second start applies nothing and keeps rows | No migration re-run, rows and created_with_version kept | server/src/db/open.ts:20-22 | Proved | open.test.ts:31, migrate.test.ts:40 | |
-| A failed open closes the handle and reports | Handle closed, error rethrown | server/src/db/open.ts:24 | Read OK | Followed to index.ts:8, which prints the reason and exits 1. No test drives the catch | |
+| A failed open closes the handle and reports | Handle closed, error rethrown | server/src/db/open.ts:24 | Read OK | Followed to index.ts:10-18, which prints databaseErrorLines and exits 1 (gate 0.1.6). No test drives the catch: errors.test.ts:35 fails in mkdirSync, before the try | |
 | Migrations applied in order to a new database | Every version applied once, recorded | server/src/db/migrate.ts:33 | Proved | migrate.test.ts:33 | |
 | Only a new migration applied, rows kept | Upgrade adds the column, keeps rows | server/src/db/migrate.ts:34 | Proved | migrate.test.ts:52 | |
 | A failing migration is rolled back | Nothing recorded, schema and rows unchanged | server/src/db/migrate.ts:37 | Proved | migrate.test.ts:64 | |
-| A database newer than the build is refused | Throws with a clear reason, data unchanged | server/src/db/migrate.ts:25 | Proved | migrate.test.ts:77 | |
+| A database newer than the build is refused | Throws with a clear reason, data unchanged; no /data hint | server/src/db/migrate.ts:25 | Proved | migrate.test.ts:81; errors.test.ts:47 asserts a single start-up line (gate 0.1.6) | |
 | Out-of-order or duplicate migration list rejected | Throws before touching the database | server/src/db/migrate.ts:12 | Proved | migrate.test.ts:85 (out of order). A duplicate takes the same `<=` branch, read only | |
 | Migration 1, app_info | A key/value table | server/src/db/migrations.ts:7 | Proved | open.test.ts:19 and open.test.ts:31 read and write it; its fingerprint is pinned by migrations.test.ts:21 (gate 0.1.5) | |
-| Start failure message and exit | "error:" line with the path and reason, exit 1 | server/src/index.ts:8 | Read OK | The hint at index.ts:15 is the same for every cause, including a downgrade and (0.1.5) a renamed or missing shipped migration, where the reason line gives the action; CI's fingerprint test stops those builds before release | |
-| A renamed shipped migration stops start-up | Throws "Shipped migration N was renamed from A to B...", nothing applied or changed | server/src/db/migrate.ts:45 | Proved | migrate.test.ts:153 asserts the exact message, versions still [1] and the table's columns unchanged. Followed to index.ts:9-16 (prints it, exits 1) | |
-| A shipped migration left out of the build stops start-up | Throws "Shipped migration N (name) is missing...", nothing applied | server/src/db/migrate.ts:39 | Proved | migrate.test.ts:166 | |
+| Start failure message and exit | "error:" line with the path and reason, then the /data hint only for a file-system cause, exit 1 | server/src/index.ts:10-18 | Read OK | Prints every line of databaseErrorLines (errors.ts:28) to stderr, then process.exit(1). No test drives index.ts (gate 0.1.6) | |
+| A renamed shipped migration stops start-up | Throws "Shipped migration N was renamed from A to B. This GGTV build doesn't match the database; the data has not been changed. Install the release you were running before.", nothing applied or changed, no /data hint | server/src/db/migrate.ts:46-51 | Proved | migrate.test.ts:153 asserts the message, versions still [1] and the columns unchanged. No code on the error, so errors.ts:32 adds no hint. Followed to index.ts:10-18 (gate 0.1.6) | |
+| A shipped migration left out of the build stops start-up | Throws "Shipped migration N (name) is missing from this GGTV build." with the operator line, nothing applied, no /data hint | server/src/db/migrate.ts:39-45 | Proved | migrate.test.ts:168; errors.test.ts:42 asserts the exact single start-up line (gate 0.1.6) | |
 | Editing a shipped migration fails CI | Any change to a migration's version, name or SQL fails the check | server/src/db/migrations.test.ts:21 | Proved | SHA-256 of version, name and SQL per migration against pinned values (migrations.test.ts:9-14); a new migration also fails until its value is added. Values not recomputed here: CI confirms | |
-| A migration added below the newest applied version | Refused, like a rename: the list no longer matches what the database ran | server/src/db/migrate.ts:59-61 | Gap | Versions needn't be consecutive (migrate.ts:12-18 checks order only), and the #76 check looks up only recorded versions, so a version inserted below `latest` is skipped at migrate.ts:60 with no error on existing installs while new installs run it. Gate 0.1.5 F2 | #76 (fixed in the gate fix round, order 76-gate1, test "refuses a migration added below the database schema version"; not re-audited) |
+| A migration added below the newest applied version | Refused, like a rename: the list no longer matches what the database ran | server/src/db/migrate.ts:55-64 | Proved | Gate 0.1.6: migrate.test.ts:180 refuses it with versions [1, 3] and columns unchanged; errors.test.ts:50 drives it to the start-up line. Was Gap, gate 0.1.5 F2 | #76 (gate 0.1.5 F2, fixed by order 76-gate1) |
+| The below-version refusal speaks to the operator | Same operator wording as the missing and renamed refusals | server/src/db/migrate.ts:59-63 | Gap | Still says "Give it a version above every shipped migration instead", a developer instruction, before the operator line; the two siblings dropped theirs. Pinned by errors.test.ts:50-55. Gate 0.1.6 F2 | (gate 0.1.6 F2, item #142) |
+| A migration that fails at start-up tells the operator what to do | Names the failed migration, says it was undone and the schema version the database is at, gives the action | server/src/db/migrate.ts:76-84 | Gap | migrate.ts:80's foreign-key refusal and any SQLite error from a migration's SQL print one bare line: errors.ts:1-3 drops the hint on the premise that runMigrations' refusals say what to do, and these don't. Earlier migrations in the same start stay committed, so "install the release you were running before" wouldn't work. Gate 0.1.6 F1 | (gate 0.1.6 F1, item #142) |
+| Start-up lines for a file-system failure | The error line, then "If /data is not mounted or GGTV cannot write to it..." | server/src/db/errors.ts:21-35 | Proved | errors.test.ts:24: SQLITE_CANTOPEN, EACCES, EROFS, ENOSPC and extended SQLITE_READONLY_DBMOVED, SQLITE_IOERR_WRITE get the hint; SQLITE_CORRUPT doesn't | |
+| A real open failure gets the /data hint | openDatabase's own error (folder can't be made) ends with the hint | server/src/db/open.ts:15 to errors.ts:32 | Proved | errors.test.ts:35 (mkdirSync under a file: ENOTDIR on Linux, ENOENT on Windows, both listed) | |
+| Start-up lines for a schema refusal | One line with the refusal's own message, no /data hint | server/src/db/errors.ts:28-35 | Proved | errors.test.ts:40 (missing, newer and below-version refusals, exact lines) | |
+| A thrown non-Error value | Printed as text in the error line, no hint | server/src/db/errors.ts:29 | Proved | errors.test.ts:33 ('disk gone') | |
 | Migration 2, channels | Channel table with the design's key fields (v2: banded number, tvg-id, guide category, owner favourited); rules stored as valid JSON; tvg-id never all digits; number and tvg-id unique | server/src/db/migrations.ts:13 | Proved | schema.test.ts:75 refuses rules 'not json' and tvg-id '105', stores and reads back '{"all":[]}'. Logo and schedule fields move to later tables in design v2 ("Data model changes") | |
 | Migration 3, queue overrides, viewing sessions, mirror playlists | Deleting a channel removes its overrides and sessions; refused while it has mirror playlists | server/src/db/migrations.ts:37 | Proved | schema.test.ts:47 (FOREIGN KEY failure with a playlist, cascade after it is removed) | |
 | Migration 4, activity log, metadata overrides, settings | The three tables with the design's fields; source only lookup or manual | server/src/db/migrations.ts:73 | Proved | schema.test.ts:75 writes a log entry, an override and a setting | |

@@ -1,27 +1,17 @@
 ## Overview
 
-This release lays the foundation the channel features are built on. GGTV now creates its full data store on first
-start, or when it updates from an earlier release, keeping everything already stored. It also refuses to start if
-its built-in list of database changes doesn't match what your database has already been through. Nothing you can see
-changes yet: the channel and settings screens build on this in later releases.
+A small release that makes GGTV's start-up errors say what actually went wrong. When GGTV refuses to start because
+its database belongs to a different release, it now tells you your data hasn't been changed and what to do, instead
+of pointing you at the `/data` folder. Nothing changes for a running install: there are still no channels to create.
 
 ## Improved
 
-- **The full data store is in place.** GGTV now creates the tables for channels, queue overrides, viewing sessions,
-  playlist mirrors, the activity log, metadata overrides and settings, on first start or on update. Everything an
-  earlier release stored is kept. (#17)
-- **Settings have built-in defaults.** Each setting has a default and a short explanation, ready for the Settings
-  screen: the played threshold is 90%, the guide horizon 12 hours, and the activity log is kept for 90 days. (#17)
-- **Safer updates.** If the database changes built into GGTV don't match the ones your database has already been
-  through (a damaged or hand-edited build), GGTV refuses to start, with a clear message, before it touches your data.
-  (#76)
-
-## Internal
-
-- **Checks guard the Node.js version.** Every build now checks that the Node.js version it is tested on is the one the
-  container image ships, and fails with both versions named if they differ. (#137)
-- **Stricter code checks.** The build now rejects unchecked null shortcuts anywhere in the code, and mistakes in how
-  the web interface's screens track what they depend on. (#73)
+- **Clearer messages when GGTV refuses to start.** If your database doesn't match the release you're starting (a
+  database change this release expects is missing or renamed, or one was added out of order), the log now shows one
+  line that says the data has not been changed and to install the release you were running before. (#142)
+- **The `/data` hint only when it applies.** The advice to check that `/data` is mounted and writable now appears only
+  for real folder or file problems: the database can't be opened, permission is refused, the disk is read-only or
+  full, or a read or write fails. (#142)
 
 ## Known limitations
 
