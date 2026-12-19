@@ -129,3 +129,9 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   The patch is enough to judge such an order; don't re-run it.
 - 0.1.4 (2026-12-17): saved `.patch` files show `^M` (CRLF). Check the real file's endings with `od -c` (Git Bash's
   `grep -c $'\r'` reports 0) before calling it a defect.
+- 0.1.6 (2026-12-19): never write escape notation (`\n`, `\t`) in find or replace text; the coder types it literally.
+  Show multi-line text as fenced blocks only (#142 was held back for this).
+- 0.1.6 (2026-12-19): a final line break can't be added by a find-and-replace edit. For a short file, order the whole
+  file from one fenced block and say in "Done when" that it ends in one line break; check `tail -c 3 | od -c`.
+- 0.1.6 (2026-12-19): a retyped long file picks up one-character slips (a dropped `() =>`, a `'` closed by `"`). Keep
+  strings that mix quote styles on their own lines and list the riskiest lines verbatim in "Done when".

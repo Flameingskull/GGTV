@@ -50,3 +50,5 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
 - 2026-12-17: the coder can't write an inline-snapshot test (no compiler). The designer generates the snapshot in a
   scratch run and puts its text in the order. Key a migration-list snapshot per shipped version, or every later
   migration breaks it.
+- 0.1.6 (2026-12-19): a coder REPORT can answer "yes" to a false line-count check. Count lines and look for
+  `\ No newline at end of file` in the patch before accepting.
