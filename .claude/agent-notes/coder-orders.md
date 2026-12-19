@@ -137,3 +137,9 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   strings that mix quote styles on their own lines and list the riskiest lines verbatim in "Done when".
 - 0.1.6 (2026-12-19): split a new file and the edit to its caller into two orders (the new file whole, from one fenced
   block; the caller's edit next). #142's re-land ran all five orders clean first time this way.
+- 0.1.7 gate (2026-12-19): draft the finished lines in a scratch file under the build folder and run `npx prettier
+  --check --ignore-path ""` on it before writing the orders; all 9 fix orders then came back exact and format-clean.
+- 0.1.7 gate (2026-12-19): 4 of 9 one-edit orders stopped on "no REPORT block" with exact patches. Queue independent
+  orders as one job each, so a missing report doesn't block the rest, and judge them by the patch.
+- 0.1.7 gate (2026-12-19): `vitest run <path>` from the root also runs old snapshot copies under
+  `nimbalyst-local/gate-tree/`; scratch-run with `--dir server/src/...` instead.

@@ -9,8 +9,8 @@ export interface Migration {
 // Thrown when this build's migration list doesn't match what the database ran. Nothing has changed when it is thrown.
 export class SchemaRefusal extends Error {}
 
-// Forward-only migrations (#11): each runs once, in version order, inside its own transaction, so a failure leaves the
-// database exactly as it was. Returns the versions this call applied.
+// Forward-only migrations (#11): each runs once, in version order, inside its own transaction, so a failure undoes only
+// that migration; the ones before it in the same call stay applied. Returns the versions this call applied.
 export function runMigrations(db: Database.Database, migrations: readonly Migration[]): number[] {
   for (let i = 1; i < migrations.length; i++) {
     if (migrations[i].version <= migrations[i - 1].version) {
@@ -80,7 +80,7 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
         db.exec(migration.sql);
         const broken = db.pragma('foreign_key_check') as unknown[];
         if (broken.length > 0) {
-          throw new Error(`Migration ${migration.version} (${migration.name}) leaves rows that point at missing rows`);
+          throw new Error('it leaves rows that point at missing rows');
         }
         record.run(migration.version, migration.name, new Date().toISOString());
       });
@@ -89,9 +89,14 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         const current = applied.length > 0 ? applied[applied.length - 1] : latest;
+        const where =
+          applied.length > 0
+            ? `This start applied migration${applied.length > 1 ? 's' : ''} ${applied.join(', ')} first, ` +
+              `so the database is now at schema version ${current}.`
+            : `Nothing was changed: the database stays at schema version ${current}.`;
         const failed = new Error(
-          `Migration ${migration.version} (${migration.name}) failed and was undone: ${reason}. ` +
-            `The database stays at schema version ${current}.`,
+          `Migration ${migration.version} (${migration.name}) failed and was undone: ${reason}. ${where}`,
+          { cause: error },
         );
         const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
         if (code !== undefined) {

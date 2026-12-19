@@ -6,13 +6,13 @@ create.
 
 ## Improved
 
-- **A next step for every start-up database failure.** If GGTV can't open or update its database for a reason that
-  isn't a folder or disk problem or a version mismatch (for example a second GGTV container using the same `/data`, or
-  a damaged database file), the log now ends with what to do: don't go back to an older release, and report the line
-  above as a GGTV bug. (#147)
+- **A next step for every start-up database failure.** If another program or a second GGTV container is using the
+  database, the log now says so and tells you to stop it, then start GGTV again. Any other unexpected failure (a
+  damaged database file, for example) ends by asking you to report the line above as a GGTV bug. (#147)
 - **A failed database update says where things stand.** If a database update fails while GGTV starts, the log names
-  the update, says it was undone, and gives the schema version the database is now at. A failure caused by a full or
-  unwritable disk still points you at the `/data` folder. (#147)
+  the update, says it was undone, and tells you whether anything changed during that start: either nothing did, or
+  which earlier updates were applied first, with the schema version the database is now at. A failure caused by a
+  full or unwritable disk still points you at the `/data` folder. (#147)
 
 ## Known limitations
 

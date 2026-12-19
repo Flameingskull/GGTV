@@ -141,7 +141,7 @@ describe('runMigrations', () => {
       sql: 'DROP TABLE channels; CREATE TABLE channels (id INTEGER PRIMARY KEY, name TEXT NOT NULL);',
     };
     expect(() => runMigrations(db, [channels, items, drop])).toThrow(
-      'Migration 3 (channels_drop) leaves rows that point at missing rows',
+      'Migration 3 (channels_drop) failed and was undone: it leaves rows that point at missing rows.',
     );
     expect(versions(db)).toEqual([1, 2]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM channels').get()).toEqual({ n: 1 });
