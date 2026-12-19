@@ -135,3 +135,5 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   file from one fenced block and say in "Done when" that it ends in one line break; check `tail -c 3 | od -c`.
 - 0.1.6 (2026-12-19): a retyped long file picks up one-character slips (a dropped `() =>`, a `'` closed by `"`). Keep
   strings that mix quote styles on their own lines and list the riskiest lines verbatim in "Done when".
+- 0.1.6 (2026-12-19): split a new file and the edit to its caller into two orders (the new file whole, from one fenced
+  block; the caller's edit next). #142's re-land ran all five orders clean first time this way.

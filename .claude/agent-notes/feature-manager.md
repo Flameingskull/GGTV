@@ -40,6 +40,8 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
   output for every fix round: it found a round's faults in one pass.
 - 2026-12-16: in Git Bash `grep -c $'\r'` reports 0 on CRLF files; use `od -c`. types.ts is CRLF only through
   core.autocrlf.
+- 2026-12-19: after a hold the working tree can come back CRLF where earlier orders said LF; check
+  `git ls-files --eol <file>` before writing a line-ending rule into an order.
 - 2026-12-16: `paths-ignore` in `build.yml` doesn't cover `.nvmrc`, `package.json` or `eslint.config.js`, so edits to
   those start a release run even when no product code changed; check before promising "no release".
 - 2026-12-16: size #15-like items as "partly owner-only": the client matrix is the part no agent can prove.

@@ -15,7 +15,8 @@ Added in 0.1.1 (#11, #12). One line per file: what it holds.
 | `server/src/index.ts` | Start-up: config, database, app, listen on 8410; SIGTERM closes the server, then the database |
 | `server/src/config.ts` | `PORT`, `DEFAULT_DB_PATH`, `HOST` and `loadConfig(env)`: `GGTV_DB_PATH` (tests only), `GGTV_VERSION`, the `web/dist` folder |
 | `server/src/app.ts` | `buildApp`: `GET /healthz` (`{status, version, database}`, 503 when SQLite fails) and the built GUI as static files |
-| `server/src/db/migrate.ts` | `runMigrations(db, migrations)`: forward-only, one transaction each, recorded in `schema_migrations`; refuses a database newer than the code |
+| `server/src/db/errors.ts` | `databaseErrorLines(path, error)` and `MOUNT_HINT`: the lines `index.ts` prints when the database won't open; the /data hint only for file-system codes (#142) |
+| `server/src/db/migrate.ts` | `runMigrations(db, migrations)`: forward-only, one transaction each, recorded in `schema_migrations`; refuses a database newer than the code, and a shipped migration missing, renamed or added below the database's version (#76) |
 | `server/src/db/migrations.ts` | `MIGRATIONS`: the ordered list. 1 `app_info` |
 | `server/src/db/open.ts` | `openDatabase(path, version)`: creates the folder, WAL mode, runs the migrations, records `created_with_version` |
 | `server/src/release/compose.ts` | `IMAGE` and `composeFile(version)`: the release's `docker-compose.yml` (#12) |
