@@ -39,13 +39,15 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
     if (shipped === undefined) {
       throw new Error(
         `Shipped migration ${entry.version} (${entry.name}) is missing from this GGTV build. ` +
-          'Put it back and add a new migration instead.',
+          "This GGTV build doesn't match the database; the data has not been changed. " +
+          'Install the release you were running before.',
       );
     }
     if (shipped.name !== entry.name) {
       throw new Error(
         `Shipped migration ${entry.version} was renamed from ${entry.name} to ${shipped.name}. ` +
-          'Put the old migration back and add a new one instead.',
+          "This GGTV build doesn't match the database; the data has not been changed. " +
+          'Install the release you were running before.',
       );
     }
   }
@@ -56,7 +58,8 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
   if (unapplied !== undefined) {
     throw new Error(
       `Migration ${unapplied.version} (${unapplied.name}) was never applied but is below the database's schema ` +
-        `version ${latest}. Give it a version above every shipped migration instead; the data has not been changed.`,
+        `version ${latest}. Give it a version above every shipped migration instead; ` +
+        'the data has not been changed. Install the release you were running before.',
     );
   }
   const record = db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)');

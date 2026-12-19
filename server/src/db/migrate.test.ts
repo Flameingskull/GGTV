@@ -155,7 +155,9 @@ describe('runMigrations', () => {
     runMigrations(db, [first]);
     const renamed: Migration = { ...first, name: 'renamed' };
     expect(() => runMigrations(db, [renamed, second])).toThrow(
-      'Shipped migration 1 was renamed from shows to renamed. Put the old migration back and add a new one instead.',
+      'Shipped migration 1 was renamed from shows to renamed. ' +
+        "This GGTV build doesn't match the database; the data has not been changed. " +
+        'Install the release you were running before.',
     );
     expect(versions(db)).toEqual([1]);
     const columns = db.prepare('PRAGMA table_info(shows)').all() as { name: string }[];
@@ -167,7 +169,9 @@ describe('runMigrations', () => {
     const db = new Database(dbPath);
     runMigrations(db, [first, second]);
     expect(() => runMigrations(db, [second])).toThrow(
-      'Shipped migration 1 (shows) is missing from this GGTV build. Put it back and add a new migration instead.',
+      'Shipped migration 1 (shows) is missing from this GGTV build. ' +
+        "This GGTV build doesn't match the database; the data has not been changed. " +
+        'Install the release you were running before.',
     );
     expect(versions(db)).toEqual([1, 2]);
     db.close();

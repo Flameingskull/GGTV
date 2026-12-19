@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { HOST, PORT, loadConfig } from './config.js';
+import { databaseErrorLines } from './db/errors.js';
 import { openDatabase, type OpenedDatabase } from './db/open.js';
 import { spikeStartupWarning } from './spike/config.js';
 
@@ -10,9 +11,9 @@ function openOrExit(): OpenedDatabase {
   try {
     return openDatabase(config.dbPath, config.version);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    console.error(`error: GGTV couldn't open its database at ${config.dbPath}: ${reason}`);
-    console.error('If /data is not mounted or GGTV cannot write to it, fix that and start GGTV again.');
+    for (const line of databaseErrorLines(config.dbPath, error)) {
+      console.error(line);
+    }
     return process.exit(1);
   }
 }
