@@ -11,6 +11,7 @@ const SHIPPED: Record<number, string> = {
   2: 'd926472fde2357cfdb36c0d42b6d8b303422d34bd2d0b106eb1e18f6934e18c2',
   3: 'd353d04694dadad71dcf3faeceaa171c7ca399499949af8792b925a712449bd6',
   4: '90a70df77e97e31b8c2bcdedcc71da903c4a2090420ff4d616bedb634751dbe9',
+  5: '0553a17f93cb3712b524e92df95d11b45a5c292a7c32a9d66cbd8626cadbd825',
 };
 
 function fingerprint(migration: Migration): string {

@@ -95,8 +95,34 @@ describe('the GGTV schema', () => {
     const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
     expect(names.map((row) => (row as { name: string }).name).join(' ')).toBe(
       'activity_log app_info channels metadata_overrides mirror_playlists queue_overrides schema_migrations ' +
-        'settings viewing_sessions',
+        'secrets settings viewing_sessions',
     );
+    db.close();
+  });
+
+  it('keeps every record of a 0.1.9 install when the secrets table is added', () => {
+    const before = new Database(dbPath);
+    before.pragma('foreign_keys = ON');
+    runMigrations(before, MIGRATIONS.slice(0, 4));
+    const at = '2026-12-20T18:00:00.000Z';
+    before.prepare('INSERT INTO app_info (key, value) VALUES (?, ?)').run('created_with_version', '0.1.9');
+    const channel =
+      'INSERT INTO channels (owner_user_id, visibility, number, tvg_id, name, rules, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
+    before.prepare(channel).run('user-sam', 'private', 101, 'ggtv-a', 'Comedy', '{}', at, at);
+    before.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)').run('guideHorizonHours', '24', at);
+    before.prepare('INSERT INTO activity_log (at, actor, action) VALUES (?, ?, ?)').run(at, 'ggtv', 'mark_played');
+    const override =
+      'INSERT INTO metadata_overrides (item_id, field, source, value, fetched_at) VALUES (?, ?, ?, ?, ?)';
+    before.prepare(override).run('series-1', 'country', 'manual', 'GB', at);
+    const tables = ['app_info', 'channels', 'settings', 'activity_log', 'metadata_overrides'];
+    const rows = tables.map((table) => before.prepare(`SELECT * FROM ${table}`).all());
+    expect(rows.map((found) => found.length)).toEqual([1, 1, 1, 1, 1]);
+    before.close();
+    const db = new Database(dbPath);
+    expect(runMigrations(db, MIGRATIONS)).toEqual([5]);
+    expect(tables.map((table) => db.prepare(`SELECT * FROM ${table}`).all())).toEqual(rows);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM secrets').get()).toEqual({ n: 0 });
     db.close();
   });
 

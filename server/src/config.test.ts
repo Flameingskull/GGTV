@@ -1,6 +1,6 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DB_PATH, PORT, loadConfig } from './config.js';
+import { DEFAULT_DB_PATH, KEY_FILE_NAME, PORT, loadConfig } from './config.js';
 
 describe('loadConfig', () => {
   it('uses port 8410, /data/ggtv.db and the built GUI when nothing is set', () => {
@@ -22,5 +22,11 @@ describe('loadConfig', () => {
     const config = loadConfig({ GGTV_DB_PATH: '', GGTV_VERSION: '' });
     expect(config.dbPath).toBe('/data/ggtv.db');
     expect(config.version).toBe('0.0.0-dev');
+  });
+
+  it('keeps the key file beside the database', () => {
+    expect(KEY_FILE_NAME).toBe('ggtv.key');
+    expect(loadConfig({}).keyPath).toBe(join(dirname(DEFAULT_DB_PATH), 'ggtv.key'));
+    expect(loadConfig({ GGTV_DB_PATH: '/tmp/ggtv-test.db' }).keyPath).toBe(join('/tmp', 'ggtv.key'));
   });
 });

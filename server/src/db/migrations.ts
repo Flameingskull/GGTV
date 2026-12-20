@@ -102,4 +102,11 @@ export const MIGRATIONS: readonly Migration[] = [
       ');',
     ].join('\n'),
   },
+  {
+    version: 5,
+    name: 'secrets',
+    // Secrets such as the Jellyfin API key (#17), each encrypted with the install's key file (db/secrets.ts). A table
+    // of its own, so the settings list never shows one. A new table only: every existing row is kept.
+    sql: 'CREATE TABLE secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)',
+  },
 ];
