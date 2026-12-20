@@ -39,6 +39,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'coder-guards.ps1')   # transcript guards (#143), checked by coder-guards.test.ps1
 $repo = (git rev-parse --show-toplevel).Trim()
 Set-Location -LiteralPath $repo
 
@@ -213,6 +214,15 @@ try {
                     }
                 }
             } finally { $fs.Dispose() }
+        }
+        # A model retrying an edit that has already landed never ends on its own either: stop it after 3 such
+        # retries in a row, and the review judges the order by its patch (#143).
+        if (Test-Path -LiteralPath $log) {
+            $fs = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite')
+            try { $out = (New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)).ReadToEnd() } finally { $fs.Dispose() }
+            if ((Get-IdenticalEditRetries $out) -ge 3) {
+                $status = 'stopped: edit already applied (the model retried it 3 times in a row; judge the order by its patch)'; break
+            }
         }
     }
     if (-not $p.HasExited) { taskkill /PID $p.Id /T /F | Out-Null; $p.WaitForExit(10000) | Out-Null }
