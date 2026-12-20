@@ -148,3 +148,6 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 - 0.1.8: Vitest `.not.toThrow('text')` passes when the call throws without that text (checked both ways); safe in orders.
 - 0.1.8 gate: one-line string replacements with the full find/replace block, line numbers in "Done when" and a "no
   apostrophes" warning came back exact in one run each (148-gate1, 148-gate2), even without a REPORT block.
+- 0.1.9 (#150): a run that ends with no REPORT block and no stray change is now asked for it once in the same session
+  (`REPORT follow-up:` line in the result). A STOPPED "no REPORT block" now means the follow-up failed too, or wasn't
+  asked (the line says why); still judge such an order by its patch.

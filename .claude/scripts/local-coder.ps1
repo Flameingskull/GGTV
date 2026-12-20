@@ -13,6 +13,9 @@
     exactly as it was before the run (exit 2), unless -KeepStray.
   - One order at a time: a second run while one is going stops at once.
   - Writes <order>.log (the coder's transcript) and <order>.result.md (what changed) beside the order.
+  - A run that finishes with no REPORT block, having changed nothing outside the order, is asked for it once in the
+    same OpenCode session (#150); the follow-up's output is appended to the transcript, and any file it changes is
+    put back and counted as outside the order.
 
   - Protected files (.git/config, .git/description, every file under .git/hooks/, opencode.json, AGENTS.md, CLAUDE.md)
     are hashed before the run and checked after it, whatever OpenCode's own deny rules did (#134). Any change is put
@@ -22,7 +25,7 @@
   Exit codes: 0 ran, changed only listed files; 1 the coder failed, timed out or another run is going; 2 it changed files
   outside the order (put back); 3 no usable model (ask the owner); 4 bad order; 6 a protected file changed (put back).
   -TestProtectedChange (tests only) appends a line to .git/description once the protected files are hashed, to prove
-  the guard.
+  the guard. -TestNoReport (tests only) hides the first run's REPORT line in the transcript, to prove the follow-up.
 
 .EXAMPLE
   pwsh -NoProfile -File .claude/scripts/local-coder.ps1 -Order nimbalyst-local/work-orders/0.1.12/312-1.md
@@ -35,7 +38,8 @@ param(
     [string] $Variant,
     [int] $TimeoutMinutes = 60,
     [switch] $KeepStray,
-    [switch] $TestProtectedChange
+    [switch] $TestProtectedChange,
+    [switch] $TestNoReport
 )
 
 $ErrorActionPreference = 'Stop'
@@ -247,6 +251,76 @@ try {
     Remove-Item -LiteralPath "$log.err" -ErrorAction SilentlyContinue
     $logText = Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue
     if ($status -eq 'finished' -and $logText -match '(?m)^Error:') { $status = 'failed (the model or OpenCode reported an error)' }
+
+    # A run can apply its edits exactly and end with no REPORT block (0.1.8: 3 of 9 orders). Ask for it once, in the
+    # same OpenCode session, before the run is judged (#150). Only when the run finished and changed nothing outside
+    # the order. Anything the follow-up changes is put back and counted as outside the order.
+    $followUp = 'not needed'
+    $followUpStray = @()
+    if ($TestNoReport -and $logText) {
+        $logText = $logText -replace '(?m)^REPORT([ \t]*\r?)$', 'REPORT-HIDDEN-BY-TEST$1'
+        Set-Content -LiteralPath $log $logText -NoNewline
+    }
+    if ($status -eq 'finished' -and -not (Find-CoderReport $logText)) {
+        $midStray = @(Get-DirtyFiles | Where-Object { $allowed -notcontains $_ -and (-not $before.ContainsKey($_) -or
+            $(if (Test-Path -LiteralPath $_ -PathType Leaf) { (Get-FileHash -LiteralPath $_).Hash } else { 'missing' }) -ne $before[$_]) })
+        $sid = $null
+        if (Test-Path -LiteralPath $ocLog) {
+            $fs = [IO.File]::Open($ocLog, 'Open', 'Read', 'ReadWrite')
+            try {
+                if ($fs.Length -gt $ocLogStart) {
+                    $fs.Seek($ocLogStart, 'Begin') | Out-Null
+                    $sid = Get-OrderSessionId ((New-Object IO.StreamReader($fs)).ReadToEnd()) "work order $name" $repo
+                }
+            } finally { $fs.Dispose() }
+        }
+        if ($midStray.Count -gt 0 -or @(Get-LocalFiles).Count -ne $localBefore.Count) {
+            $followUp = 'not asked: the run changed files outside the order'
+        } elseif (-not $sid) {
+            $followUp = "not asked: this run's session wasn't found (exactly once) in OpenCode's log"
+        } else {
+            # What the follow-up may not change: every file as it is now.
+            $midStash = Join-Path $stash '.followup'
+            $mid = @{}
+            foreach ($f in Get-DirtyFiles) {
+                if (Test-Path -LiteralPath $f -PathType Leaf) {
+                    $mid[$f] = (Get-FileHash -LiteralPath $f).Hash
+                    $copy = Join-Path $midStash $f
+                    New-Item -ItemType Directory (Split-Path $copy) -Force | Out-Null
+                    Copy-Item -LiteralPath $f $copy
+                } else { $mid[$f] = 'missing' }
+            }
+            $fuLog = "$log.followup"
+            $fuArgs = @('run', '"Write the REPORT block from AGENTS.md for this order now. Change no file."',
+                '--session', $sid, '--model', $Model, '--dir', "`"$repo`"")
+            if ($Variant) { $fuArgs += @('--variant', $Variant) }
+            Write-Output "LOCAL-CODER: no REPORT block; asking for it once (session $sid)"
+            $q = Start-Process -FilePath $opencode -NoNewWindow -PassThru -ArgumentList $fuArgs `
+                -RedirectStandardOutput $fuLog -RedirectStandardError "$fuLog.err"
+            $null = $q.Handle
+            if (-not $q.WaitForExit(10 * 60 * 1000)) { taskkill /PID $q.Id /T /F | Out-Null; $q.WaitForExit(10000) | Out-Null }
+            $fuText = (@(Get-Content -LiteralPath $fuLog -Raw -ErrorAction SilentlyContinue) +
+                @(Get-Content -LiteralPath "$fuLog.err" -Raw -ErrorAction SilentlyContinue)) -join "`n"
+            Add-Content -LiteralPath $log "`n--- REPORT follow-up (session $sid, exit $($q.ExitCode)) ---`n$fuText"
+            Remove-Item -LiteralPath $fuLog, "$fuLog.err" -Force -ErrorAction SilentlyContinue
+            foreach ($f in (@($mid.Keys) + @(Get-DirtyFiles) | Sort-Object -Unique)) {
+                $hash = if (Test-Path -LiteralPath $f -PathType Leaf) { (Get-FileHash -LiteralPath $f).Hash } else { 'missing' }
+                $was = if ($mid.ContainsKey($f)) { $mid[$f] } else { $null }
+                if ($hash -eq $was) { continue }
+                $followUpStray += $f
+                if ($was -eq 'missing') { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+                elseif ($was) { Copy-Item -LiteralPath (Join-Path $midStash $f) $f -Force }
+                else {
+                    git ls-files --error-unmatch -- $f *> $null
+                    if ($LASTEXITCODE -eq 0) { git restore --source=HEAD --staged --worktree -- $f }
+                    else { Remove-Item -LiteralPath $f -Force }
+                }
+            }
+            $logText = Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue
+            $followUp = "asked once: $(if (Find-CoderReport $logText) { 'REPORT written' } else { 'still no REPORT' })" +
+                $(if ($followUpStray) { "; it changed $($followUpStray -join ', ') (put back)" } else { '' })
+        }
+    }
     $minutes = [math]::Round(((Get-Date) - $started).TotalMinutes, 1)
 
     # What changed in this run, and what was outside the order.
@@ -276,6 +350,7 @@ try {
         ForEach-Object { $_.Substring($repo.Length).TrimStart('\', '/').Replace('\', '/') })
     foreach ($f in $localStray) { Remove-Item -LiteralPath (Join-Path $repo $f) -Force -ErrorAction SilentlyContinue }
     if ($localStray.Count -gt 0) { $stray = @($stray) + $localStray }
+    if ($followUpStray.Count -gt 0) { $stray = @(@($stray) + $followUpStray | Sort-Object -Unique) }
 
     # Protected files: any change, new hook or deletion is put back; the changed version is kept for review (#134).
     $protChanged = @()
@@ -294,11 +369,9 @@ try {
         else { Copy-Item -LiteralPath (Join-Path $protStash $f) $full -Force }
     }
 
-    $report = 'none found: the coder did not finish with a REPORT block.'
-    if ($logText) {
-        $at = $logText.LastIndexOf('REPORT')
-        if ($at -ge 0) { $report = $logText.Substring($at).Trim() }
-    }
+    # The REPORT block is the last line that is exactly "REPORT" (#150), never REPORT_HINT text in a printed diff.
+    $report = Find-CoderReport $logText
+    if (-not $report) { $report = 'none found: the coder did not finish with a REPORT block.' }
     $stat = if ($kept.Count -gt 0) { (git diff --stat -- $kept | Out-String).Trim() } else { '(no changes)' }
     $result = @(
         "# Result: $name"
@@ -307,6 +380,7 @@ try {
         "- Run: $status, $minutes min"
         "- Changed (in the order): $(if ($kept) { $kept -join ', ' } else { 'nothing' })"
         "- Outside the order: $(if ($stray) { ($stray -join ', ') + $(if ($KeepStray) { ' (kept)' } else { ' (put back)' }) } else { 'nothing' })"
+        "- REPORT follow-up: $followUp"
         "- Protected files changed: $(if ($protChanged) { ($protChanged -join ', ') + " (put back; changed copies in $name.protected/)" } else { 'none' })"
         "- Transcript: $log"
         ''

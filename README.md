@@ -45,6 +45,25 @@ the same three steps with the newer release's compose file: your data is kept an
 The image is published as `ghcr.io/flameingskull/ggtv`, tagged with each version and `latest`. It is built for
 x86-64 (amd64) hosts.
 
+## Back up and restore
+
+GGTV's database is `ggtv.db` in `./ggtv-data`. While GGTV runs, its most recent changes sit beside it in
+`ggtv.db-wal` (with `ggtv.db-shm`), so a copy of `ggtv.db` alone can miss them or restore as damaged. Stopping GGTV
+first is the safe way: it folds those changes into `ggtv.db`. Back up and restore with these steps, run where your
+`docker-compose.yml` is:
+
+1. Stop GGTV: `docker compose stop`.
+2. **To back up,** copy every `ggtv.db*` file in `./ggtv-data` (`ggtv.db`, and `ggtv.db-wal` and `ggtv.db-shm` if
+   they're there) to your backup place, together.
+3. **To restore,** move the current `ggtv.db`, `ggtv.db-wal` and `ggtv.db-shm` aside together, then copy every
+   `ggtv.db*` file from the one backup back into `./ggtv-data`. Never mix files from different backups, or keep an
+   old `ggtv.db-wal` beside a restored `ggtv.db`.
+4. Start GGTV again: `docker compose start`.
+
+If you must copy while GGTV is running, take all three files at once; a copy made after stopping is the one to trust.
+If GGTV says at start-up that the database file is damaged, follow step 3 with your latest backup, or move the three
+files aside and leave them out to start with an empty database.
+
 ## How it's built
 
 - **Stack:** TypeScript throughout. The service is Node 22 with Fastify and SQLite; the GUI is React, built with Vite
