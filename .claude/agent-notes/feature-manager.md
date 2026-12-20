@@ -54,3 +54,10 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
   migration breaks it.
 - 0.1.6 (2026-12-19): a coder REPORT can answer "yes" to a false line-count check. Count lines and look for
   `\ No newline at end of file` in the patch before accepting.
+- 0.1.8 (2026-12-20): a scratch copy of `server/src/db` under the build folder with its own `tsconfig.json` (extends
+  the server one) runs tsc, `eslint --no-ignore`, `prettier --check --ignore-path ""` and `vitest run --root <scratch>`;
+  a small simulator applying each order's find/replace in run order proves the chain before queueing.
+- 0.1.8: on CRLF working-tree files a runner `<order>.patch` can look like a whole-file rewrite; judge it with
+  `git diff` against the index. A STOPPED order with no REPORT can still be complete (3 in 0.1.8): judge the patch.
+- 0.1.8 gate: a fix that rewrites a user-facing string makes the design's release-note line stale; the Fix job's order
+  should carry the replacement release-note line too, so the notes step doesn't quote the old text.

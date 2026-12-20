@@ -47,6 +47,8 @@ describe('databaseErrorLines', () => {
     for (const code of ['SQLITE_CORRUPT', 'SQLITE_NOTADB', 'SQLITE_CORRUPT_INDEX']) {
       expect(lines(fail(code))).toEqual([`${start}x`, DAMAGED_HINT]);
     }
+    expect(DAMAGED_HINT).toContain('ggtv.db-wal');
+    expect(DAMAGED_HINT).toContain('ggtv.db-shm');
     expect(lines(fail('SQLITE_ERROR'))).toEqual([`${start}x`, REPORT_HINT]);
     expect(lines(fail('SQLITE_BUSY'))).toEqual([`${start}x`, BUSY_HINT]);
     expect(lines(fail('SQLITE_LOCKED_SHAREDCACHE'))).toEqual([`${start}x`, BUSY_HINT]);

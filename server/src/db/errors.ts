@@ -26,7 +26,7 @@ export const BUSY_HINT = 'Another program or GGTV container is using this databa
 export const REPORT_HINT = 'GGTV stopped before serving anything. Report the line above as a GGTV bug.';
 
 export const DAMAGED_HINT =
-  'The database file is damaged. Restore it from a backup, or move it aside to start with an empty database, then start GGTV again.';
+  'The database file is damaged. Stop GGTV, move ggtv.db, ggtv.db-wal and ggtv.db-shm aside together, then either restore ggtv.db from a backup or leave it out to start with an empty database, and start GGTV again.';
 
 const BUSY_CODES = ['SQLITE_BUSY', 'SQLITE_LOCKED'];
 

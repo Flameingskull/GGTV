@@ -143,3 +143,8 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   orders as one job each, so a missing report doesn't block the rest, and judge them by the patch.
 - 0.1.7 gate (2026-12-19): `vitest run <path>` from the root also runs old snapshot copies under
   `nimbalyst-local/gate-tree/`; scratch-run with `--dir server/src/...` instead.
+- 0.1.8 (2026-12-20): for an insert at the top of a file, use a find/replace block that includes the existing first
+  line; "directly before line 1, add ..." was applied after it (146-1). Prefer `'x'.repeat(n)` to strings with `\n`.
+- 0.1.8: Vitest `.not.toThrow('text')` passes when the call throws without that text (checked both ways); safe in orders.
+- 0.1.8 gate: one-line string replacements with the full find/replace block, line numbers in "Done when" and a "no
+  apostrophes" warning came back exact in one run each (148-gate1, 148-gate2), even without a REPORT block.
