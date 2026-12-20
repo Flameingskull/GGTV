@@ -3,7 +3,8 @@
   Runs the coder's queued work, one job at a time, in a process of its own that no Claude session owns.
 
 .DESCRIPTION
-  Owner, 2026-11-27: Claude's usage limits must never stop the local coder. A queue that runs as a background task
+  Owner, 2026-11-27, bounded since 2026-12-13 by "One window" (build-core): a usage limit must not stop the orders a
+  build's plan queued, and builds queue only those orders. A queue that runs as a background task
   of a Claude session dies with that session (a usage limit, a restart, its time cap), and nothing new is queued
   while Claude is paused. So builds don't run run-orders.ps1 themselves: they hand it to this worker with
   queue-orders.ps1, which also starts the worker when none is running. The worker is started through WMI, so it isn't

@@ -3,7 +3,8 @@
   Hands work orders to the coder worker, starting it if none is running, and optionally waits for the result.
 
 .DESCRIPTION
-  Owner, 2026-11-27: Claude's usage limits must never stop the local coder. Builds queue orders here instead of
+  Owner, 2026-11-27, bounded since 2026-12-13 by "One window" (build-core): a usage limit must not stop the orders a
+  build's plan queued, and builds queue only those orders. Builds queue orders here instead of
   running run-orders.ps1 as a background task of their session. The worker (coder-worker.ps1) runs them in a process
   no Claude session owns, so a usage limit, a restart or a closed session doesn't stop them. See coder-worker.ps1 for
   the queue's files.

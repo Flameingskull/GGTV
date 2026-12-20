@@ -77,7 +77,8 @@ their briefs, and every step. This file says what `/safe-build` changes, and its
   map, and check-branch or CI fixes. Never spend the reserve on extra features.
 - **Partly done issues** use `Refs #N` and get a progress comment. They stay open, with their tracker item open too.
 - **One push to `main`.** Stages are committed locally and pushed only to the check branch. One push is one release.
-- **A pause over an hour resumes in a fresh session** (`/clear`, then `/safe-build resume`). At a stage checkpoint
+- **A pause over an hour resumes in a fresh session that the build starts itself** (`build-core`, "Pauses hand off
+  to a fresh session by themselves"): never ask the owner to `/clear` or retype the command. At a stage checkpoint
   with no pause, carry on in the same session.
 - **Stop at a checkpoint, never at the limit (owner, 2026-12-13).** When the live figure says the next Claude job
   can't finish, stop there: write `state.md` with the exact next job, and leave the coder working through what is

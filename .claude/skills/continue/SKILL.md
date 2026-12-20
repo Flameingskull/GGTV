@@ -1,20 +1,20 @@
 ---
 name: continue
-description: Owner-triggered. Picks a build back up after a usage limit stopped it and it couldn't carry on straight away when the limit reset. Puts the local coder back on the GPU (the model server often updates itself during the wait), finds where the build stopped, redoes any job the limit cut off, and carries on from there. Run it only when the owner types /continue.
+description: Picks a build back up after a usage limit or a long pause stopped it. Puts the local coder back on the GPU (the model server often updates itself during the wait), finds where the build stopped, redoes any job the limit cut off, and carries on from there. Run it when the owner types /continue, or when a build's own hand-off session (a wakeup after the reset, or an idle session handing off) starts it.
 disable-model-invocation: true
 ---
 
 # /continue: carry on after a usage limit
 
-The owner types this when a usage limit cut a build off and the work couldn't continue the moment the limit reset
-(the owner's request). By then hours or days may have passed: the model server may have updated itself and put the
+A build's hand-off session runs this after a usage limit cut the build off (a wakeup just after the reset spawns it,
+`build-core` "Pauses hand off to a fresh session by themselves"), or the owner types it. By then hours or days may have passed: the model server may have updated itself and put the
 model on the CPU, background jobs may have died without writing their files, and issues may have been edited on
 GitHub. This command checks each of these, then carries on with the build's own `resume`. It takes no input: when
 the build stopped and what was running come from the build folder and git, never from the owner.
 
-It works in the session that was cut off or in a fresh one. **Prefer a fresh one** (`/clear`, then `/continue`): after
-a pause of more than an hour the old session's cache is gone, so every call re-pays the whole conversation
-(`build-core`, "The build folder and its state"). Follow `CLAUDE.md` and `.claude/skills/build-core/SKILL.md`
+It runs in a fresh session: the session a limit or a long pause stopped hands off to a new one by itself
+(`build-core`, "Pauses hand off to a fresh session by themselves"). After a pause of more than an hour the old
+session's cache is gone, so every call there re-pays the whole conversation. Follow `CLAUDE.md` and `.claude/skills/build-core/SKILL.md`
 throughout; this file only adds the checks a long pause needs.
 
 ## 0. Check the date and the session first (owner, 2026-12-13)
@@ -22,8 +22,9 @@ throughout; this file only adds the checks a long pause needs.
 - Compare today's date and time with the last time in `state.md`. Days may have passed: the PC may have restarted
   (the worker and the model server die with it), the model server may have updated, and GitHub may have moved.
 - **If this session has been idle for more than an hour, don't continue in it.** Its cache is gone, so every call
-  re-reads the whole conversation at full price. Write the resume point into `state.md` and tell the owner to run
-  `/clear`, then `/continue`. Only a fresh session carries on.
+  re-reads the whole conversation at full price. Write the resume point into `state.md`, then hand off yourself:
+  `mcp__nimbalyst-host__spawn_session` (`besideCaller: true`, `inheritModel: true`) with the prompt `/continue`.
+  Report it in one line and stop. Never ask the owner to `/clear` or retype the command.
 - Run `.claude/scripts/usage-check.ps1` and size what's left of the build to the live figure (safe-build, "Budget
   rules"), before launching anything.
 
@@ -51,7 +52,8 @@ Always, however short the pause seemed. Updates during the wait are the norm, no
   Run the preflight below, then `queue-orders.ps1 -Resume`: the parked job's rest (`<id>-p`) runs first, then the
   jobs queued after it.
 - `pwsh -NoProfile -File .claude/scripts/coder-preflight.ps1`.
-- `GPU OK`: carry on. `NO MODEL`: ask the owner. `ON CPU`: follow `.claude/skills/local-coder/preflight.md`, "Not
+- `GPU OK`: carry on. `NO MODEL` with the server stopped (a park unloaded it, or the PC restarted): start the
+  owner's model unchanged as `coder-gpu.md` records and run the preflight again; otherwise ask the owner. `ON CPU`: follow `.claude/skills/local-coder/preflight.md`, "Not
   on the GPU". Two ways it has failed after an update (both in `nimbalyst-local/coder-gpu.md`):
   - the engine can't see the GPU (`--list-devices` shows `(none)`): its CUDA runtime files are missing; copy them
     as recorded, then reload;

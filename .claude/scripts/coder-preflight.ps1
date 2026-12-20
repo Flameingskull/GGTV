@@ -8,7 +8,9 @@
     GPU OK (checked)  the server process holds GPU memory and little RAM. Recorded for next time.
     ON CPU            the server is running but the model isn't on the GPU, or that couldn't be confirmed.
                       Follow .claude/skills/local-coder/preflight.md, "Not on the GPU".
-    NO MODEL          OpenCode has no coding model chosen, doesn't list it, or its server isn't running. Ask the owner.
+    NO MODEL          OpenCode has no coding model chosen, doesn't list it, or its server isn't running. A stopped
+                      server (a finished build unloads it; a restart stops it): start the owner's model unchanged as
+                      nimbalyst-local/coder-gpu.md records, then check again. Otherwise, or if it won't start, ask.
   It changes nothing about any model: it never loads, switches or unloads one. It knows no model or server by name:
   the server's process name comes from nimbalyst-local/coder-gpu.md (the last confirmation) or -ServerProcess.
 
@@ -64,7 +66,12 @@ if (-not $server -and $ServerProcess) {
 if (-not $server) {
     $why = if ($ServerProcess) { "No $ServerProcess process is running: the model server is stopped." }
            else { 'No model server is recorded in nimbalyst-local/coder-gpu.md. Pass -ServerProcess <name>.' }
-    Stop-Check 3 'NO MODEL' @($modelLine, $why)
+    # A finished build in either project parks the coder and unloads the shared model (build-core step 10), and a
+    # restart stops it too: starting the owner's recorded model, unchanged, is the next step, not a question.
+    $next = if ($ServerProcess) {
+        'Start the owner''s model unchanged as nimbalyst-local/coder-gpu.md records (nimbalyst-local/parked.md says how, if a park unloaded it), then run this check again. Ask the owner only if it won''t start.'
+    } else { 'Ask the owner.' }
+    Stop-Check 3 'NO MODEL' @($modelLine, $why, $next)
 }
 $ramGb = [math]::Round($server.WorkingSet64 / 1GB, 1)
 $context = ''

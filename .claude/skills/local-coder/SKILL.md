@@ -106,9 +106,10 @@ gets to choose; the coder never decides).
 ## 3. Run it
 
 The **main session** hands orders to the **coder worker**, never to a background task of its own session (owner,
-2026-11-27: Claude's usage limits must never stop the coder). `queue-orders.ps1` queues the job and starts
-`coder-worker.ps1` if it isn't running, in a process no Claude session owns, so the coder carries on through a usage
-limit, a restart or a closed session. The worker runs one job at a time, in the order they were queued. An item's
+2026-11-27; since 2026-12-13 bounded by "One window" in `build-core`: the worker runs only the orders the build's plan
+queued). `queue-orders.ps1` queues the job and starts `coder-worker.ps1` if it isn't running, in a process no Claude
+session owns, so those orders carry on through a usage limit, a restart or a closed session. When the build's queue
+is done, close-out parks the coder and unloads the model (`build-core` step 10). The worker runs one job at a time, in the order they were queued. An item's
 orders go as one job; queue each item as soon as its orders are written (`build-core`, "Rules"):
 
 ```powershell

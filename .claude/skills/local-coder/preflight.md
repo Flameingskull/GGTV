@@ -12,7 +12,7 @@ pwsh -NoProfile -File .claude/scripts/coder-preflight.ps1
 | `GPU OK (known)` | The server process recorded at the last confirmation is still running: same load | Carry on |
 | `GPU OK (checked)` | The server holds GPU memory and little RAM; recorded for next time | Carry on |
 | `ON CPU` | The server is running, but the model isn't on the GPU, or that couldn't be confirmed | "Not on the GPU" below, then run it again |
-| `NO MODEL` | No coding model is chosen, OpenCode doesn't list it, the server is stopped, or it didn't answer | Ask the owner. Don't guess |
+| `NO MODEL` | No coding model is chosen, OpenCode doesn't list it, the server is stopped, or it didn't answer | Server stopped (a finished build in either project unloads the shared model; a restart stops it): start the owner's model unchanged as `nimbalyst-local/coder-gpu.md` records, then run this again. Any other cause, or it won't start: ask the owner. Don't guess |
 
 It also prints the model as OpenCode names it and the context size from the server's command line: note both in
 `state.md`. If no context is shown, assume 32K. It never loads, switches or unloads anything.
@@ -24,8 +24,11 @@ The coder uses, in order: `$env:CODER_MODEL`, then the `model` in OpenCode's set
 
 - **None is chosen:** ask the owner once which listed model to use for this build (the question tool, the listed
   models as options), then pass it to every run as `-Model provider/model`.
-- **Never switch to a different model or unload one, and never force-cancel a chat:** the owner chooses what runs. The
-  one exception is below: reloading the owner's own model, unchanged, onto the GPU.
+- **Never switch to a different model, never unload one while orders are queued or running, and never force-cancel a
+  chat:** the owner chooses what runs. Unloading happens only through `park.ps1 -Unload`: when a build has finished
+  and nothing is left queued (`build-core` step 10), or when the owner needs the machine. Starting it again is the
+  owner's own model, unchanged, as `coder-gpu.md` records. The other exception is below: reloading the owner's own model,
+  unchanged, onto the GPU.
 
 ## Why the GPU check exists
 

@@ -137,11 +137,18 @@ routine step; it leaves the model loaded while another project's coder runs. Que
 ```
 
 **`resume`.** Every build command takes `resume` as its argument: read the newest `state.md`, run step 1's checks only
-(clean tree apart from what `state.md` says is in progress, coder preflight), and continue at "Next step". **After a
-pause of more than an hour, resume in a fresh session:** the owner types `/clear`, then `/<build> resume`. An hour is
-how long the main session's cache lasts; past it, every further call re-pays the whole conversation. **After a usage
-limit** cut the build off, the owner types `/continue` instead (`.claude/skills/continue/SKILL.md`): it also puts the
-coder back on the GPU and redoes any job the limit cut off before carrying on.
+(clean tree apart from what `state.md` says is in progress, coder preflight), and continue at "Next step".
+
+**Pauses hand off to a fresh session by themselves (owner, 2026-12-13).** Never ask the owner to `/clear`, retype a
+command or restart a build. An hour is how long the main session's cache lasts; past it, every further call re-pays
+the whole conversation, so a session never carries on after a pause of more than an hour:
+- **Usage limit:** when the live figure stops a job, write the resume point into `state.md`, then
+  `mcp__nimbalyst-host__schedule_wakeup` for just after the reset. The wakeup's prompt hands off: it calls
+  `mcp__nimbalyst-host__spawn_session` (`besideCaller: true`, `inheritModel: true`) with the prompt `/continue`
+  (`.claude/skills/continue/SKILL.md`: it also puts the coder back on the GPU and redoes any job the limit cut off).
+  Report the pause in one line; don't wait for a reply.
+- **Idle over an hour** (no limit): write the resume point into `state.md` and hand off the same way, with the prompt
+  `/<build> resume`.
 
 ## Jobs: an agent does one job, then ends
 
@@ -279,8 +286,12 @@ A review file ends with the same "Lessons" heading.
 - **Version.** The latest release + 1 (`gh release list --limit 1`). A failed release run uses its number up, so the
   name is confirmed from the release after the push. Create the build folder.
 - **Coder.** `pwsh -NoProfile -File .claude/scripts/coder-preflight.ps1`. `GPU OK` carries on. `ON CPU`: follow
-  `.claude/skills/local-coder/preflight.md`, then run it again. `NO MODEL`: ask the owner. Never switch to another
-  model or unload one. Note the model and context in `state.md`.
+  `.claude/skills/local-coder/preflight.md`, then run it again. `NO MODEL` with the server stopped is the normal
+  state after a finished build (step 10 unloads it, in either project, since they share the model) or a restart:
+  start the owner's model unchanged as `nimbalyst-local/coder-gpu.md` records
+  (`nimbalyst-local/llama-direct/start.ps1`) and run the check again. Any other `NO MODEL`, or a server that won't
+  start: ask the owner. Never switch to another model, and never unload one while orders are queued or running. Note
+  the model and context in `state.md`.
 - **Backlog.** `python -I .claude/scripts/backlog.py --out <folder>`: writes `backlog.md` and the Clerk's worklist, and
   prints which issues changed since the last check. An issue in this build that was edited goes to its owner's Triage
   or Design job as it is now, never as remembered (parity is by content: `docs/process/tracker.md`).
@@ -417,7 +428,12 @@ pwsh -NoProfile -File .claude/scripts/watch-ci.ps1 -Check     # in the backgroun
   main session; every issue filed this build imported with its fields; the plan item's `dependsOn` and `progress`.
 - `python -I .claude/scripts/build-usage.py --label <version>` and keep its lines for the report.
 - Remove the gate snapshots: `git worktree remove --force` each `nimbalyst-local/gate-tree/*` (`git worktree list`).
-- Final `state.md`.
+- **Park the coder and unload the model (owner, 2026-12-13):** the build's queue is done, so
+  `pwsh -NoProfile -File .claude/scripts/park.ps1 -Unload -Reason "<version> finished, nothing queued"`. It leaves the
+  model loaded only while another project's coder is running (exit 2, said why). The next build's preflight starts
+  it again (step 1). A build that stops early with orders still queued doesn't do this: the
+  coder keeps working through them.
+- Final `state.md`, with the model line `park.ps1` printed.
 
 ### 11. Report to the owner
 

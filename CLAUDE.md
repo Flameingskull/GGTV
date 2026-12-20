@@ -109,15 +109,17 @@ order, issue, ledger, release note or log. It ran Jellyfin 12.4.0 on 2026-11-26.
    Claude session, through usage limits, overnight and after a restart. Managing that is Claude's job as the harness:
    every build is planned so its Claude work (design, reviews, gate, release, push, close-out) fits one five-hour
    window at the live usage figure, and the coder is queued only the orders that plan contains, so it can never carry
-   a build past its plan. When its queue is done it parks and the model unloads. A build that reaches its cap
+   a build past its plan. When its queue is done it parks and the model unloads (close-out runs
+   `park.ps1 -Unload`; the next build's preflight starts it again). A build that reaches its cap
    unfinished ships what passed the gate (or nothing), files the rest and closes; it never rolls on from window to
    window (`build-core`, "One window"). Claude agents never edit code, not even one line: they triage, design, write
    **work orders** precise enough for a small-context model with no compiler, review its diffs and send correction
    orders. An order it can't get right in 2 runs (the order and one correction) is filed as an issue for a later build,
    never finished by Claude (rule 8, "One pass, no loops"). Claude still writes docs, release notes, the README,
    issues and commits. The method is `.claude/skills/local-coder/SKILL.md`; the coder's own rules are `AGENTS.md` and
-   its permissions `opencode.json`. Never switch to another model or unload the owner's, and never name a specific
-   model in a skill or agent: if no model answers, ask. **The one exception:** the model server updates itself, and an
+   its permissions `opencode.json`. Never switch to another model, never unload the owner's while orders are queued
+   or running, and never name a specific model in a skill or agent: a stopped model server is started again with the
+   owner's model unchanged; if no model answers after that, ask. **The one exception:** the model server updates itself, and an
    update can leave the model on the CPU. So every build's preflight has the main Claude session check the model is on
    the GPU, unless that's already known, and if it isn't, restore the server's GPU runtime files and reload the same
    model, unchanged, onto the GPU (`.claude/skills/local-coder/preflight.md`). The coder can't do this itself, since
