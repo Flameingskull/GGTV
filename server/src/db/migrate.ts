@@ -9,6 +9,12 @@ export interface Migration {
 // Thrown when this build's migration list doesn't match what the database ran. Nothing has changed when it is thrown.
 export class SchemaRefusal extends Error {}
 
+// What the missing, renamed and below-version refusals tell the person reading the log (#145), kept in one place so
+// the three can't drift apart.
+const MISMATCH =
+  "This GGTV build doesn't match the database; the data has not been changed. " +
+  'Install the release you were running before.';
+
 // Forward-only migrations (#11): each runs once, in version order, inside its own transaction, so a failure undoes only
 // that migration; the ones before it in the same call stay applied. Returns the versions this call applied.
 export function runMigrations(db: Database.Database, migrations: readonly Migration[]): number[] {
@@ -41,28 +47,24 @@ export function runMigrations(db: Database.Database, migrations: readonly Migrat
     const shipped = migrations.find((migration) => migration.version === entry.version);
     if (shipped === undefined) {
       throw new SchemaRefusal(
-        `Shipped migration ${entry.version} (${entry.name}) is missing from this GGTV build. ` +
-          "This GGTV build doesn't match the database; the data has not been changed. " +
-          'Install the release you were running before.',
+        `Shipped migration ${entry.version} (${entry.name}) is missing from this GGTV build. ${MISMATCH}`,
       );
     }
     if (shipped.name !== entry.name) {
       throw new SchemaRefusal(
-        `Shipped migration ${entry.version} was renamed from ${entry.name} to ${shipped.name}. ` +
-          "This GGTV build doesn't match the database; the data has not been changed. " +
-          'Install the release you were running before.',
+        `Shipped migration ${entry.version} was renamed from ${entry.name} to ${shipped.name}. ${MISMATCH}`,
       );
     }
   }
   // A migration added below the database's version would be skipped here but run on new installs (#76): refuse it.
+  // The fix is a developer's: give the new migration a version above every shipped one, at the end of MIGRATIONS.
   const unapplied = migrations.find(
     (migration) => migration.version <= latest && !recorded.some((entry) => entry.version === migration.version),
   );
   if (unapplied !== undefined) {
     throw new SchemaRefusal(
       `Migration ${unapplied.version} (${unapplied.name}) was never applied but is below the database's schema ` +
-        `version ${latest}. Give it a version above every shipped migration instead; ` +
-        'the data has not been changed. Install the release you were running before.',
+        `version ${latest}. ${MISMATCH}`,
     );
   }
   const record = db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)');

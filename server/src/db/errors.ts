@@ -1,9 +1,10 @@
 import { SchemaRefusal } from './migrate.js';
 
-// The lines GGTV prints when its database won't open at start-up (#142, #147). Every set ends with a step a person can
-// take: the /data hint for a file-system or SQLite open, permission, read-only, I/O or disk-full failure; the busy hint
-// when another program holds the database; nothing more for a schema refusal from runMigrations, whose own message
-// says what to do; and the report hint for anything else.
+// The lines GGTV prints when its database won't open at start-up (#142, #147, #148). Every set ends with a step a person
+// can take: the /data hint for a file-system or SQLite open, permission, read-only, I/O or disk-full failure; the busy
+// hint when another program holds the database; the damaged hint when the file is corrupt or isn't a SQLite database;
+// nothing more for a schema refusal from runMigrations, whose own message says what to do; and the report hint for
+// anything else.
 const FILE_SYSTEM_CODES = [
   'SQLITE_CANTOPEN',
   'SQLITE_READONLY',
@@ -24,7 +25,12 @@ export const BUSY_HINT = 'Another program or GGTV container is using this databa
 
 export const REPORT_HINT = 'GGTV stopped before serving anything. Report the line above as a GGTV bug.';
 
+export const DAMAGED_HINT =
+  'The database file is damaged. Restore it from a backup, or move it aside to start with an empty database, then start GGTV again.';
+
 const BUSY_CODES = ['SQLITE_BUSY', 'SQLITE_LOCKED'];
+
+const DAMAGED_CODES = ['SQLITE_CORRUPT', 'SQLITE_NOTADB'];
 
 // True for a listed code and its SQLite extended forms, such as SQLITE_READONLY_DBMOVED or SQLITE_BUSY_RECOVERY.
 function hasCode(code: unknown, listed: readonly string[]): boolean {
@@ -42,6 +48,8 @@ export function databaseErrorLines(path: string, error: unknown): string[] {
     lines.push(MOUNT_HINT);
   } else if (hasCode(code, BUSY_CODES)) {
     lines.push(BUSY_HINT);
+  } else if (hasCode(code, DAMAGED_CODES)) {
+    lines.push(DAMAGED_HINT);
   } else if (!(error instanceof SchemaRefusal)) {
     lines.push(REPORT_HINT);
   }

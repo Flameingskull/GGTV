@@ -183,8 +183,10 @@ describe('runMigrations', () => {
     runMigrations(db, [first, third]);
     expect(() => runMigrations(db, [first, second, third])).toThrow(
       "Migration 2 (shows_year) was never applied but is below the database's schema version 3. " +
-        'Give it a version above every shipped migration instead; the data has not been changed.',
+        "This GGTV build doesn't match the database; the data has not been changed. " +
+        'Install the release you were running before.',
     );
+    expect(() => runMigrations(db, [first, second, third])).not.toThrow('Give it a version');
     expect(versions(db)).toEqual([1, 3]);
     const columns = db.prepare('PRAGMA table_info(shows)').all() as { name: string }[];
     expect(columns.map((column) => column.name)).toEqual(['id', 'title', 'rating']);
