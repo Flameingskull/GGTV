@@ -42,8 +42,18 @@
     {
       "_note": "Gate 0.1.5 F1 (#76). Each build that ships a migration widens the class ([1-5], ...) after its release.",
       "paths": ["server/src/db/migrations.test.ts"],
-      "pattern": "^\\s+[1-4]: '",
+      "pattern": "^\\s+[1-5]: '",
       "message": "touches a shipped migration's fingerprint (standing rule 1: add a new migration instead)"
+    },
+    {
+      "paths": ["server/src/*", "Dockerfile", "docker-entrypoint.sh", ".github/scripts/*"],
+      "pattern": "ggtv\\.key",
+      "message": "touches the key file name (standing rule 1: every install's saved secrets are unlocked by it)"
+    },
+    {
+      "paths": ["server/src/db/secrets.ts"],
+      "pattern": "'v1:'|'jellyfin_api_key'",
+      "message": "touches a stored secret's format prefix or name (standing rule 1: every install's saved secrets depend on them)"
     }
   ],
 

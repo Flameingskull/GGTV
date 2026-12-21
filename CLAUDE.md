@@ -26,9 +26,10 @@ this PC's newer npm skips install scripts, so better-sqlite3 wouldn't build.
 
 **Identifiers existing installs depend on (standing rule 1, never change):** port 8410; the `/data` volume and the
 SQLite file `/data/ggtv.db`; the image name `ghcr.io/flameingskull/ggtv`; every shipped migration in
-`server/src/db/migrations.ts`. Still to come, each added to `protected` in `.claude/project.json` by the build that
-creates it: the URL paths of the channel list, guide and channel streams that Jellyfin has registered; the webhook
-path `/hooks/jellyfin`; each channel's `tvg-id`; mirror playlist ids; the file holding the at-rest encryption key.
+`server/src/db/migrations.ts`; the at-rest key file `ggtv.key` beside the database, and a stored secret's name
+(`jellyfin_api_key`) and format prefix `v1:` (0.1.9, #17). Still to come, each added to `protected` in
+`.claude/project.json` by the build that creates it: the URL paths of the channel list, guide and channel streams that
+Jellyfin has registered; the webhook path `/hooks/jellyfin`; each channel's `tvg-id`; mirror playlist ids.
 
 **Dev/test Jellyfin server (owner, 2026-11-26):** a dedicated server and API key for development and testing. Its URL
 and key are kept only in `nimbalyst-local/jellyfin-dev.env` (ignored by git): never commit them, or put them in an

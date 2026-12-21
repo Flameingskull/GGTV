@@ -3,7 +3,8 @@
 Added in 0.1.1 (#11, #12). One line per file: what it holds.
 
 **Identifiers never to change (standing rule 1):** port 8410, the `/data` volume, `/data/ggtv.db`, the image
-`ghcr.io/flameingskull/ggtv`, and every shipped migration in `server/src/db/migrations.ts`.
+`ghcr.io/flameingskull/ggtv`, every shipped migration in `server/src/db/migrations.ts`, the key file `ggtv.key`, and a
+stored secret's name and `v1:` prefix in `server/src/db/secrets.ts`.
 
 ## Server (`server/`)
 
