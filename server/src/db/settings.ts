@@ -48,6 +48,8 @@ export interface SettingState {
   defaultValue: SettingValue;
   explanation: string;
   isDefault: boolean;
+  /** The stored text when it no longer fits the setting's rules, so the default is used instead; else null (#141). */
+  ignoredStoredValue: string | null;
 }
 
 function definitionOf(key: string): SettingDefinition {
@@ -109,7 +111,22 @@ export function resetSetting(db: Database.Database, key: string): void {
   db.prepare('DELETE FROM settings WHERE key = ?').run(key);
 }
 
-// Every setting with its label, value, default and explanation, in the order of SETTINGS.
+// The stored text of a setting whose stored value no longer fits its rules or isn't JSON, else null (#141).
+function ignoredStoredText(db: Database.Database, definition: SettingDefinition): string | null {
+  const { key } = definition;
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
+  if (row === undefined) {
+    return null;
+  }
+  try {
+    return settingProblem(definition, JSON.parse(row.value)) === null ? null : row.value;
+  } catch {
+    return row.value;
+  }
+}
+
+// Every setting with its label, value, default and explanation, in the order of SETTINGS. A stored value that no
+// longer fits its rules reads as the default, and its stored text is given in ignoredStoredValue so it can be shown.
 export function listSettings(db: Database.Database): SettingState[] {
   return SETTINGS.map((definition) => {
     const value = getSetting(db, definition.key);
@@ -120,6 +137,7 @@ export function listSettings(db: Database.Database): SettingState[] {
       defaultValue: definition.defaultValue,
       explanation: definition.explanation,
       isDefault: value === definition.defaultValue,
+      ignoredStoredValue: ignoredStoredText(db, definition),
     };
   });
 }

@@ -49,6 +49,7 @@ describe('settings', () => {
       defaultValue: 12,
       explanation: 'How many hours ahead the guide shows for each channel.',
       isDefault: false,
+      ignoredStoredValue: null,
     });
     resetSetting(db, 'guideHorizonHours');
     expect(getSetting(db, 'guideHorizonHours')).toBe(12);
@@ -79,6 +80,43 @@ describe('settings', () => {
     expect(getSetting(db, 'guideHorizonHours')).toBe(12);
     db.prepare('UPDATE settings SET value = ? WHERE key = ?').run('not json', 'guideHorizonHours');
     expect(getSetting(db, 'guideHorizonHours')).toBe(12);
+  });
+
+  it('shows a stored value that no longer fits its rules beside the default it reads as', () => {
+    const insert = db.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)');
+    insert.run('guideHorizonHours', '200', '2026-12-21T09:00:00.000Z');
+    insert.run('playedThresholdPercent', 'not json', '2026-12-21T09:00:00.000Z');
+    setSetting(db, 'activityLogRetentionDays', 30);
+    const states = listSettings(db);
+    expect(states.find((state) => state.key === 'guideHorizonHours')).toMatchObject({
+      value: 12,
+      isDefault: true,
+      ignoredStoredValue: '200',
+    });
+    expect(states.find((state) => state.key === 'playedThresholdPercent')).toMatchObject({
+      value: 90,
+      isDefault: true,
+      ignoredStoredValue: 'not json',
+    });
+    expect(states.find((state) => state.key === 'activityLogRetentionDays')).toMatchObject({
+      value: 30,
+      isDefault: false,
+      ignoredStoredValue: null,
+    });
+    expect(db.prepare('SELECT value FROM settings WHERE key = ?').get('guideHorizonHours')).toEqual({ value: '200' });
+    resetSetting(db, 'guideHorizonHours');
+    expect(listSettings(db).find((state) => state.key === 'guideHorizonHours')?.ignoredStoredValue).toBeNull();
+  });
+
+  // The key and kind of every setting GGTV has shipped (#141). Each key is stored in every install's database, so a
+  // renamed key would drop each person's choice back to its default. Add a new setting at the end of SETTINGS, then
+  // add its row here: this test's failure shows the row to add. Never change or remove a row.
+  it('keeps every shipped setting key and its kind', () => {
+    expect(SETTINGS.map((setting) => [setting.key, typeof setting.defaultValue])).toEqual([
+      ['playedThresholdPercent', 'number'],
+      ['guideHorizonHours', 'number'],
+      ['activityLogRetentionDays', 'number'],
+    ]);
   });
 
   // END OF TESTS
