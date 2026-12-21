@@ -1,19 +1,20 @@
 ## Overview
 
-This release adds the encrypted store for your Jellyfin API key. Nothing changes for a running install yet: no screen
-uses the store until the setup wizard arrives, and there are still no channels to create.
+This release protects your saved settings against future updates. Nothing changes for a running install yet: there
+is still no Settings screen, and there are still no channels to create.
 
 ## Improved
 
-- **Your Jellyfin API key can be kept encrypted on disk.** GGTV can now store the key encrypted, locked with a key file
-  (`ggtv.key`) that each install creates for itself beside its database. The key is never kept in plain text, and a
-  missing or damaged key file only means entering the API key again. The setup screens that use it arrive in a later
-  release (#52). (#17)
-- **One more database update on start-up.** The first start after updating adds an empty table for stored secrets.
-  Every existing record is kept, and the data folder gains no `ggtv.key` until a later release saves a key.
+- **A saved setting is never dropped silently.** If a later update narrows what a setting allows, or a saved value
+  can't be read, GGTV keeps your saved value, falls back to the default, and records the saved value beside it so the
+  Settings screen can show it to you. Resetting the setting clears it. The screen that shows this arrives with the
+  Settings screen (#51). (#141)
+- **Saved setting names are locked.** A test now fails if a future change renames a setting or changes its kind, so
+  an update can't lose a saved choice by accident. (#141)
 
 ## Known limitations
 
+- There is no Settings screen yet; it will show any saved value that is no longer used (#51).
 - There is no screen to enter the Jellyfin API key yet; it comes with the setup wizard (#52).
 - Back up `ggtv.key` with the `ggtv.db*` files once it exists; the README's "Back up and restore" section says how.
 - GGTV doesn't yet refuse a Jellyfin server older than 12.4.0 when it connects: the connection check that will do

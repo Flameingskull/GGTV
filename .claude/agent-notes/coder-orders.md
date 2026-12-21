@@ -158,3 +158,4 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 - 0.1.10: a new migration's fingerprint comes from a scratch run of the exact text (the test's failure prints it); put
   it in its own order after the migration order. Write a migration's SQL as one single-quoted line when it fits in 120
   columns, so the order has no `.join('\n')` (escape notation the coder retypes literally).
+- 2026-12-21 (0.1.11): when an order's Goal wording is close to a comment it asks for, the coder may copy the Goal text into the comment instead. Keep the Goal's wording unlike the comment line, and give the comment only in "Replace with exactly".
