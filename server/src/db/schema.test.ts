@@ -107,17 +107,30 @@ describe('the GGTV schema', () => {
     const at = '2026-12-20T18:00:00.000Z';
     before.prepare('INSERT INTO app_info (key, value) VALUES (?, ?)').run('created_with_version', '0.1.9');
     const channel =
-      'INSERT INTO channels (owner_user_id, visibility, number, tvg_id, name, rules, created_at, updated_at) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
-    before.prepare(channel).run('user-sam', 'private', 101, 'ggtv-a', 'Comedy', '{}', at, at);
+      'INSERT INTO channels (id, owner_user_id, visibility, number, tvg_id, name, rules, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+    before.prepare(channel).run(1, 'user-sam', 'private', 101, 'ggtv-a', 'Comedy', '{}', at, at);
     before.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)').run('guideHorizonHours', '24', at);
     before.prepare('INSERT INTO activity_log (at, actor, action) VALUES (?, ?, ?)').run(at, 'ggtv', 'mark_played');
     const override =
       'INSERT INTO metadata_overrides (item_id, field, source, value, fetched_at) VALUES (?, ?, ?, ?, ?)';
     before.prepare(override).run('series-1', 'country', 'manual', 'GB', at);
-    const tables = ['app_info', 'channels', 'settings', 'activity_log', 'metadata_overrides'];
+    const queue =
+      'INSERT INTO queue_overrides (channel_id, user_id, series_id, action, created_at) VALUES (?, ?, ?, ?, ?)';
+    before.prepare(queue).run(1, 'user-sam', 'series-1', 'pause', at);
+    const session = 'INSERT INTO viewing_sessions (id, channel_id, user_id, state, started_at) VALUES (?, ?, ?, ?, ?)';
+    before.prepare(session).run('session-1', 1, 'user-sam', 'playing', at);
+    const mirror = 'INSERT INTO mirror_playlists (channel_id, user_id, playlist_id, content_hash) VALUES (?, ?, ?, ?)';
+    before.prepare(mirror).run(1, 'user-sam', 'playlist-1', 'hash-1');
+    // Every table the install has, read from the database itself, so a table added later without a record fails here.
+    const names = "SELECT name FROM sqlite_master WHERE type = 'table' AND name <> 'schema_migrations' ORDER BY name";
+    const tables = before
+      .prepare(names)
+      .all()
+      .map((row) => (row as { name: string }).name);
+    expect(tables).toHaveLength(8);
     const rows = tables.map((table) => before.prepare(`SELECT * FROM ${table}`).all());
-    expect(rows.map((found) => found.length)).toEqual([1, 1, 1, 1, 1]);
+    expect(rows.map((found) => found.length)).toEqual(tables.map(() => 1));
     before.close();
     const db = new Database(dbPath);
     expect(runMigrations(db, MIGRATIONS)).toEqual([5]);

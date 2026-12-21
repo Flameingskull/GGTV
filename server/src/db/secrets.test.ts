@@ -14,6 +14,7 @@ import {
   getJellyfinApiKey,
   loadOrCreateKey,
   setJellyfinApiKey,
+  writeFileAtomic,
 } from './secrets.js';
 
 // Made-up Jellyfin API keys: 32 hex characters, like real ones.
@@ -136,6 +137,26 @@ describe('the Jellyfin API key at rest', () => {
     expect(getJellyfinApiKey(db, keyPath)).toEqual({ status: 'none' });
     expect(rawValues()).toEqual([]);
     expect(existsSync(keyPath)).toBe(true);
+  });
+
+  it('replaces a damaged key file in one step, over a temporary file left by a crash', () => {
+    writeFileSync(keyPath, Buffer.alloc(16, 1));
+    writeFileSync(`${keyPath}.tmp`, 'left by a crash', { mode: 0o644 });
+    setJellyfinApiKey(db, keyPath, API_KEY);
+    expect(readFileSync(keyPath)).toHaveLength(32);
+    expect(existsSync(`${keyPath}.tmp`)).toBe(false);
+    expect(getJellyfinApiKey(db, keyPath)).toEqual({ status: 'ok', value: API_KEY });
+    if (process.platform !== 'win32') {
+      expect(statSync(keyPath).mode & 0o777).toBe(0o600);
+    }
+  });
+
+  it('removes its temporary file and keeps what was there when a write cannot finish', () => {
+    const target = join(dir, 'folder');
+    mkdirSync(target);
+    expect(() => writeFileAtomic(target, Buffer.alloc(32, 7))).toThrow();
+    expect(existsSync(`${target}.tmp`)).toBe(false);
+    expect(statSync(target).isDirectory()).toBe(true);
   });
 
   // END OF TESTS

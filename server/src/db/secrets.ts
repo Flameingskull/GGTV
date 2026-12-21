@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type Database from 'better-sqlite3';
 import { MOUNT_HINT } from './errors.js';
 
@@ -42,6 +43,45 @@ export function readKeyFile(path: string): KeyFile {
   return bytes.length === KEY_BYTES ? { kind: 'ok', key: bytes } : { kind: 'damaged' };
 }
 
+// Writes a file in one step: the bytes go to a temporary file beside it, are flushed to disk, and replace the file by
+// a rename, so a crash leaves the old file or the new one, never a short one. Only the user GGTV runs as can read it.
+export function writeFileAtomic(path: string, bytes: Buffer): void {
+  const temp = `${path}.tmp`;
+  try {
+    const fd = openSync(temp, 'w', 0o600);
+    try {
+      writeFileSync(fd, bytes);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, path);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+  chmodSync(path, 0o600);
+  syncFolder(dirname(path));
+}
+
+// Flushes a folder's list of files, so a rename in it survives a power cut. Windows cannot open a folder this way and
+// some network file systems refuse; the file itself is already on disk, so both are skipped.
+function syncFolder(folder: string): void {
+  if (process.platform === 'win32') {
+    return;
+  }
+  try {
+    const fd = openSync(folder, 'r');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // The rename has happened; only how soon it reaches the disk is left to the file system.
+  }
+}
+
 // The key to encrypt with. A missing or damaged file is replaced by a new random key that only GGTV's user can read:
 // nothing could be decrypted with the old one. Only a deliberate save calls this, never a read.
 export function loadOrCreateKey(path: string): Buffer {
@@ -54,8 +94,7 @@ export function loadOrCreateKey(path: string): Buffer {
   }
   const key = randomBytes(KEY_BYTES);
   try {
-    writeFileSync(path, key, { mode: 0o600 });
-    chmodSync(path, 0o600);
+    writeFileAtomic(path, key);
   } catch (error) {
     throw new Error(keyFileProblem(path, reasonOf(error)));
   }
