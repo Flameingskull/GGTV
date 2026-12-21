@@ -61,3 +61,10 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
   `git diff` against the index. A STOPPED order with no REPORT can still be complete (3 in 0.1.8): judge the patch.
 - 0.1.8 gate: a fix that rewrites a user-facing string makes the design's release-note line stale; the Fix job's order
   should carry the replacement release-note line too, so the notes step doesn't quote the old text.
+- 0.1.10: `diff-check.py` flags any added or removed line in `server/src/*` matching `/data\b` or `ggtv\.db`, messages
+  and comments included; word new operator text as "beside the database", and derive test paths from `DEFAULT_DB_PATH`.
+- 0.1.10: when the design kept scratch files from a simulated run, start the review with a byte diff of each touched
+  file against `scratch/src/`, then tsc, eslint, prettier --check and vitest on just those files; a clean match plus
+  green tools settles every order at once, and the patches only need reading for scope and protected lines.
+- 0.1.10: `loadOrCreateKey` replaces a damaged key file with a new key. Safe while `jellyfin_api_key` is the only
+  secret; the first design that adds a second secret must decide whether a save may still replace the key file.

@@ -151,3 +151,10 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 - 0.1.9 (#150): a run that ends with no REPORT block and no stray change is now asked for it once in the same session
   (`REPORT follow-up:` line in the result). A STOPPED "no REPORT block" now means the follow-up failed too, or wasn't
   asked (the line says why); still judge such an order by its patch.
+- 0.1.10 (#17): a source file over about 2,500 characters is created in parts with a mid-file marker (`// END OF
+  SECRETS`) that the last part replaces without leaving one; say so in that order's "Don't". All 15 orders ran clean.
+- 0.1.10: inline code in an order that itself holds backticks (a template literal) breaks the Markdown; describe it in
+  words, or quote it with double backticks.
+- 0.1.10: a new migration's fingerprint comes from a scratch run of the exact text (the test's failure prints it); put
+  it in its own order after the migration order. Write a migration's SQL as one single-quoted line when it fits in 120
+  columns, so the order has no `.join('\n')` (escape notation the coder retypes literally).

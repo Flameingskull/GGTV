@@ -60,6 +60,10 @@ first is the safe way: it folds those changes into `ggtv.db`. Back up and restor
    old `ggtv.db-wal` beside a restored `ggtv.db`.
 4. Start GGTV again: `docker compose start`.
 
+Once GGTV has saved your Jellyfin API key (a later release adds the screen for it), `./ggtv-data` also holds
+`ggtv.key`, the key that unlocks the saved API key. Back it up and restore it with the `ggtv.db*` files, from the same
+backup. If it's lost, nothing else is affected: you only enter the Jellyfin API key again.
+
 If you must copy while GGTV is running, take all three files at once; a copy made after stopping is the one to trust.
 If GGTV says at start-up that the database file is damaged, follow step 3 with your latest backup, or move the three
 files aside and leave them out to start with an empty database.

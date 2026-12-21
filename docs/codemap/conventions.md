@@ -27,7 +27,8 @@ type and import must be right as written.
   next version and SQL that keeps every existing row. Never edit, reorder or remove a shipped migration, and never
   put `BEGIN` or `COMMIT` in a migration (the runner wraps each in a transaction).
 - **Never change:** port `8410`, the `/data` volume, the file name `ggtv.db`, the image name
-  `ghcr.io/flameingskull/ggtv`.
+  `ghcr.io/flameingskull/ggtv`, the key file name `ggtv.key`, a stored secret's row name (`jellyfin_api_key`) and its
+  format prefix `v1:` (#17).
 - **GUI:** it reads and changes things only through GGTV's own HTTP API, by relative URL. No other network calls, no
   channel selection, no playback controls. Colours only in `web/src/styles.css`. Text people read is in full
   sentences, with no placeholders; dates are written the way people read them ("Mon 27 Oct").

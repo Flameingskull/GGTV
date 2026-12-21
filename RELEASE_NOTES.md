@@ -1,24 +1,21 @@
 ## Overview
 
-A small release that tidies two of GGTV's start-up messages, so each one tells you what you can actually do. Nothing
-changes for a running install: there are still no channels to create.
+This release adds the encrypted store for your Jellyfin API key. Nothing changes for a running install yet: no screen
+uses the store until the setup wizard arrives, and there are still no channels to create.
 
 ## Improved
 
-- **A damaged database says to restore it.** If GGTV's database file is damaged, or isn't a database at all, the
-  start-up log now tells you what to do: stop GGTV, move `ggtv.db`, `ggtv.db-wal` and `ggtv.db-shm` aside together,
-  then either restore `ggtv.db` from a backup or leave it out to start with an empty database, and start GGTV again.
-  Moving all three files keeps the database's most recent changes with it. It no longer asks you to report a bug. GGTV never moves or deletes the file itself. (#148)
-- **One clear message when a release doesn't match its database.** Whenever this GGTV release and the database it
-  finds disagree about their updates, the start-up log says the same thing: the data hasn't been changed, and you
-  should install the release you were running before. The developer wording about numbering database changes is
-  gone. (#145)
-- **Stronger checks behind these messages.** The tests now open real broken database files, so every start-up hint
-  is proved against the errors the database itself gives. (#146)
+- **Your Jellyfin API key can be kept encrypted on disk.** GGTV can now store the key encrypted, locked with a key file
+  (`ggtv.key`) that each install creates for itself beside its database. The key is never kept in plain text, and a
+  missing or damaged key file only means entering the API key again. The setup screens that use it arrive in a later
+  release (#52). (#17)
+- **One more database update on start-up.** The first start after updating adds an empty table for stored secrets.
+  Every existing record is kept, and the data folder gains no `ggtv.key` until a later release saves a key.
 
 ## Known limitations
 
-- The Jellyfin API key isn't stored encrypted yet. That part of the data store is still to come (#17).
+- There is no screen to enter the Jellyfin API key yet; it comes with the setup wizard (#52).
+- Back up `ggtv.key` with the `ggtv.db*` files once it exists; the README's "Back up and restore" section says how.
 - GGTV doesn't yet refuse a Jellyfin server older than 12.4.0 when it connects: the connection check that will do
   this is tracked in #52.
 - The test mode's stream playlist contains the Jellyfin API key in every segment address, and it answers anyone on

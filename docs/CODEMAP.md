@@ -32,6 +32,7 @@ Last updated: 0.1.1 (#11, #12).
 - A server module: its own folder under `server/src/` (`jellyfin/` for the Jellyfin client #13, `spike/` for the
   feasibility spike #14), tests beside it, wired in `buildApp` (routes) or `index.ts` (start-up).
 - A schema change: a new entry at the end of `MIGRATIONS` in `server/src/db/migrations.ts`.
+- A stored secret (the Jellyfin API key, any later one): through `server/src/db/secrets.ts`, never the settings table.
 - A screen: a component in `web/src/`, reading only GGTV's own API by relative URL; colours in `styles.css`.
 - Start-up configuration: `server/src/config.ts` (environment, for tests and the image only; user settings come
   with #51).
