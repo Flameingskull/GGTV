@@ -95,8 +95,8 @@ order, issue, ledger, release note or log. It ran Jellyfin 12.4.0 on 2026-11-26.
      error or wrong code quoted, one decided fix, the test that proves it, what was already tried, and checkable
      criteria. A manager can write its work orders from the issue alone. An issue that can't be filled in that way
      isn't filed until it can (`needs-info` only for a genuine owner decision, with the options).
-   - A full `/function-audit` runs every 10 releases. Last full: **none yet**. Next due: **0.1.11** (10 releases after
-     0.1.1, the first release with app code).
+   - A full `/function-audit` runs every 10 releases. Last full: **2026-12-22, before 0.1.11**. Next due: **0.1.21**
+     (10 releases after 0.1.11).
    - A build's item is done only when a person can reach it from an obvious control and a test drives it and asserts
      the outcome, across the data it could meet (none, years of it, several at once, each state, late or refused).
    - A defect fixed in one place is swept for everywhere: same pattern, same concept, every screen, listed in the commit.

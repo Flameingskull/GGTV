@@ -67,7 +67,10 @@ stored. Ask:
 - **each state a control or row can be in**, every combination that can occur;
 - date edges: midnight, month end, 31st, year end, clock change;
 - **things going late or wrong:** scheduled work delivered late, the device off or offline, permission refused, the
-  app killed, the disk full, a typed mistake, a click outside a dialog, a drag, Back, resizing or rotating.
+  app killed, the disk full, a typed mistake, a click outside a dialog, a drag, Back, resizing or rotating;
+- **bad data from outside:** one malformed or incomplete entry among many good ones in a list another system sends;
+- **an older platform:** a browser, OS or server without a feature the code relies on. Judge it against the
+  function's own promise (a colour that carries meaning must still carry it), not only whether it stays readable.
 
 **4. Check the owner's imperatives** from `CLAUDE.md` ("Product direction") and `build-core`, for each function
 where they apply: human first (real dates people read, never counters, one layout per entry, full figures); value-add

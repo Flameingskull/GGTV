@@ -1,59 +1,78 @@
 # Function audit: feasibility-spike
 
-> No full audit yet: rows from build gates only.
-> Build gate 0.1.2: 32 functions checked.
-> Audited 2026-12-06 against 0.1.2. Files read in full: 11 of 11 (build gate scope).
-> Results: 23 Proved, 5 Read OK, 1 Fails, 1 Gap, 2 Not checked.
+> Audited 2026-12-22 against 0.1.11-2. Files read in full: 11 of 11.
+> Results: 30 Proved, 8 Read OK, 4 Fails, 4 Gap, 2 Not checked.
+
+Callers and callees followed outside the area (read, not audited here): `server/src/app.ts`, `server/src/index.ts`,
+`server/src/config.ts` (spike wiring), `server/src/jellyfin/http.ts`, `server/src/jellyfin/streams.ts`,
+`server/src/jellyfin/items.ts`, `docs/FINDINGS.md` sections 3 and "Client matrix". Finding ids (F1 to F7) are this
+audit's; the audit's end step files them and replaces `(F<n>, to file)` with the issue number.
 
 ## Files
 
 | File | Read in full |
 | --- | --- |
 | server/src/spike/channel.ts | Yes |
-| server/src/spike/config.ts | Yes |
 | server/src/spike/config.test.ts | Yes |
-| server/src/spike/hls.ts | Yes |
+| server/src/spike/config.ts | Yes |
 | server/src/spike/hls.test.ts | Yes |
+| server/src/spike/hls.ts | Yes |
 | server/src/spike/m3u.ts | Yes |
-| server/src/spike/routes.ts | Yes |
 | server/src/spike/routes.test.ts | Yes |
-| server/src/spike/testing/xml.ts | Yes |
+| server/src/spike/routes.ts | Yes |
 | server/src/spike/testing/xml.test.ts | Yes |
+| server/src/spike/testing/xml.ts | Yes |
 | server/src/spike/xmltv.ts | Yes |
 
 ## Functions
 
 | Function | Expected | Where | Result | Evidence | Issue |
 | --- | --- | --- | --- | --- | --- |
-| Spike off by default | /spike/channels.m3u, /spike/guide.xml and /spike/channel.m3u8 answer 404 | server/src/spike/config.ts:29, server/src/index.ts:20, server/src/app.ts:68 | Proved | routes.test.ts:80 (buildApp with no spike, 404 at all three); config.test.ts:18 (`loadConfig({}).spike` is null). index.ts:20 passes undefined for null, read | |
-| Spike switch value | Only GGTV_SPIKE=1 turns it on; 0 and true don't | server/src/spike/config.ts:30 | Proved | config.test.ts:18 | |
-| Spike settings read | URL, key, user, both episodes and start read and trimmed | server/src/spike/config.ts:33-48 | Proved | config.test.ts:25 | |
-| Start position default | 0 seconds when GGTV_SPIKE_START_SECONDS is empty | server/src/spike/config.ts:36 | Proved | config.test.ts:37 | |
-| Missing or bad settings named | One sentence per missing setting; -5, 1.5 and "soon" refused | server/src/spike/config.ts:34-40 | Proved | config.test.ts:41 | |
-| Spike on without its settings | 503 naming every problem at all three URLs; Jellyfin not asked | server/src/spike/routes.ts:77-110 | Proved | routes.test.ts:89 | |
-| Jellyfin URL set but not a URL | 502 saying the address isn't a valid URL | server/src/jellyfin/http.ts:111-115 to server/src/spike/routes.ts:98,111 | Read OK | buildUrl's throw becomes a JellyfinError that the guide and stream routes turn into 502 with the reason. config.ts checks only that it is set. No test | |
-| GET /spike/channels.m3u | M3U with one channel (tvg-id, name, number 901) pointing at the stream on the host Jellyfin used | server/src/spike/routes.ts:79-86, server/src/spike/m3u.ts:9 | Proved | routes.test.ts:104 asserts every line and the content type | |
-| GET /spike/guide.xml | Well-formed XMLTV: the channel, episode 1 less the start position, then episode 2 | server/src/spike/routes.ts:88-101, server/src/spike/xmltv.ts:31-82 | Proved | routes.test.ts:120 parses it with the strict reader (xml.test.ts:7, xml.test.ts:17) and asserts times and fields | |
-| Guide text escaping | & and < in names are escaped | server/src/spike/xmltv.ts:16 | Proved | routes.test.ts:120 ('Example Show & Friends', 'The First <Morning>') | |
-| Guide episode number | xmltv_ns season-1.episode-1.; left out when season or episode is missing or 0 | server/src/spike/xmltv.ts:61-65 | Proved | routes.test.ts:120 ('0.4.', '0.5.'). The left-out branch (specials, season 0) is read only | |
-| Guide names a missing episode | 502 "Jellyfin has no episode N (id) for this user." | server/src/spike/routes.ts:54-63 | Proved | routes.test.ts:145 | |
-| Guide episode without a running time | 502 naming the episode | server/src/spike/xmltv.ts:38-40 | Read OK | guideProgrammes throws, routes.ts:99 answers 502 with the reason. No test | |
-| Guide matches ids copied with dashes or capitals | The episode is still found | server/src/spike/routes.ts:50-52 | Read OK | sameId strips dashes and lower-cases both. No test | |
-| Guide times | From the tune-in while watched, otherwise from now | server/src/spike/routes.ts:96, server/src/spike/channel.ts:83-85 | Proved | routes.test.ts:234 (watched), routes.test.ts:120 (not watched: start equals the clock) | |
-| Guide episode change matches the stream | The guide's episode 1 stop equals the stream's switch to episode 2 | server/src/spike/xmltv.ts:41 vs server/src/spike/hls.ts:52-58 | Fails | Guide subtracts the exact start; the stream starts at the segment playing at it. Test data: stream switches at +40 s (routes.test.ts:157, 214), guide at +35 s (routes.test.ts:132,139). Gap is start mod segment length, up to about 6 s. Gate 0.1.2 F3 | #14 (gate 0.1.2 F3) |
-| GET /spike/channel.m3u8 stitched order | Episode 1 from the start position, #EXT-X-DISCONTINUITY, then episode 2, all Jellyfin segment URLs | server/src/spike/routes.ts:103-114, server/src/spike/channel.ts:22-53 | Proved | routes.test.ts:157 asserts every line; hls.test.ts:73 | |
-| Jellyfin playlist reads carry the key in the header only | master.m3u8 and main.m3u8 fetched with Token in Authorization, never in the URL | server/src/spike/channel.ts:29-37, server/src/jellyfin/http.ts:155 | Proved | routes.test.ts:188 (paths, deviceId, playSessionId, segmentContainer, header, no key or Jellyfin's api_key in URLs) | |
-| Segment URL signing | Resolved under /Videos/{id}/, path prefix kept, old key replaced by ApiKey, other hosts refused | server/src/spike/hls.ts:66-76 | Proved | hls.test.ts:56, hls.test.ts:65 | |
-| Segment URLs reach only Jellyfin | The API key in the playlist never reaches a client | server/src/spike/routes.ts:103-114, server/src/spike/hls.ts:66-76 | Gap | No access check: any LAN caller of /spike/channel.m3u8 reads the key on every segment (design :142, :212 say it never reaches a client). The log test (routes.test.ts:271) covers only the log. Gate 0.1.2 F2 | #14 (gate 0.1.2 F2) |
-| Live window moves with the clock | Media and discontinuity sequences count what left; window of 6 segments | server/src/spike/hls.ts:83-118 | Proved | routes.test.ts:214 (+40 s), hls.test.ts:97 | |
-| Past the end of both episodes | Last segment and #EXT-X-ENDLIST | server/src/spike/hls.ts:86-89,114-116 | Proved | hls.test.ts:107 | |
-| Idle reset | After 60 s without a request, a new tune-in from the start with new Jellyfin sessions | server/src/spike/channel.ts:65-72 | Proved | routes.test.ts:214 (8 calls, new playSessionId) | |
-| Simultaneous first requests | Share one Jellyfin read | server/src/spike/channel.ts:66-71 | Read OK | tuneIn is set before the await, so a second request in the same moment reuses the promise. No test | |
-| Jellyfin refuses | 502 with the reason, no key in it; the next request tries again | server/src/spike/channel.ts:73-81, server/src/spike/routes.ts:108-113 | Proved | routes.test.ts:243 | |
-| Start past the end of episode 1 | 502 naming GGTV_SPIKE_START_SECONDS | server/src/spike/channel.ts:39-41 | Proved | routes.test.ts:261 | |
-| Read Jellyfin's media playlist | Segments with durations, CRLF accepted; non-HLS, empty or durationless refused | server/src/spike/hls.ts:28-49 | Proved | hls.test.ts:29, hls.test.ts:37 | |
-| Start at a position | Keep from the segment playing at the start; none past the end | server/src/spike/hls.ts:52-58 | Proved | hls.test.ts:47 | |
-| Spike request log | One line per request: time, path without query, user agent, remote address; no key | server/src/spike/routes.ts:31-39 | Proved | routes.test.ts:271 | |
-| Jellyfin call log lines | Each Jellyfin call logged by path and status, no query or key | server/src/spike/routes.ts:68-75 to server/src/jellyfin/http.ts:98,102 | Read OK | The real client logs `jellyfin <METHOD path> <status>` with the query cut at http.ts:109. Tests use the fake client, whose lines don't reach app.log | |
-| Stitched channel through Jellyfin's tuner and clients | Jellyfin accepts the M3U and XMLTV, plays across the discontinuity, players keep up with the window | server/src/spike/ (whole) | Not checked | Needs the dev Jellyfin and the client matrix: #15's live checks | |
-| Jellyfin transcodes after an idle reset | Old streaming sessions end | server/src/spike/channel.ts:68-70 | Not checked | Each tune-in opens two transcodes and never calls stopEncoding (jellyfin/streams.ts:94). Whether Jellyfin ends them itself is a #15 live question | |
+| Spike off by default | The three /spike/ URLs answer 404 on a normal install | server/src/spike/config.ts:29-31, server/src/index.ts:22, server/src/app.ts:68-70 | Proved | routes.test.ts:103 (buildApp without spike, 404 at all three); config.test.ts:18-23 (`loadConfig({}).spike` null) | |
+| Spike switch value | Only GGTV_SPIKE=1 turns it on; 0 and true don't | server/src/spike/config.ts:30 | Proved | config.test.ts:18-23 | |
+| Spike settings read | URL, key, user, both episodes and start read and trimmed | server/src/spike/config.ts:33-50 | Proved | config.test.ts:25-35 | |
+| Ids copied with dashes or capitals | Written as Jellyfin does: 32 lower-case hex digits | server/src/spike/config.ts:35, routes.ts:50-52 | Proved | config.test.ts:56-66; routes.test.ts:380-399 drives the stream with such ids | |
+| Start position default | 0 seconds when GGTV_SPIKE_START_SECONDS is empty | server/src/spike/config.ts:38 | Proved | config.test.ts:37-39 | |
+| Missing or bad settings named | One sentence per missing setting; -5, 1.5 and "soon" refused, start falls back to 0 | server/src/spike/config.ts:36-42 | Proved | config.test.ts:41-54 | |
+| API key holding a character a header can't carry | Named as a problem; spike URLs answer 503; the rest of GGTV keeps running | server/src/spike/config.ts:36-50, routes.ts:68-75, jellyfin/http.ts:94-96 | Fails | Not checked by readSpikeConfig; createJellyfinHttp throws at registration, so buildApp rejects and index.ts:23's top-level await ends the process: GUI and /healthz down. F1 | #163 |
+| Jellyfin URL that isn't an http(s) address | Named as a problem at start-up | server/src/spike/config.ts:36, 59 | Fails | Only presence is checked: start-up logs "It is ready." while every guide and stream request answers 502 ('jellyfin:8096' even reads as scheme `jellyfin:` and reports "Jellyfin could not be reached"). F1 | #163 |
+| Start-up warning | Says where the spike is, that its playlist hands out the key, and whether it is ready | server/src/spike/config.ts:58-65, index.ts:24-26 | Proved | config.test.ts:74-82 (text); the warn call at index.ts:25 is read only | |
+| GET /spike/channels.m3u | One channel (tvg-id, name, number 901) pointing at the stream on the host Jellyfin used | server/src/spike/routes.ts:79-86, m3u.ts:9-12 | Proved | routes.test.ts:126-144, every line and the content type | |
+| GET /spike/guide.xml | Well-formed XMLTV: the channel, then episode 1 and episode 2 | server/src/spike/routes.ts:88-102, xmltv.ts:84-95 | Proved | routes.test.ts:147-178, parsed by the strict reader | |
+| Guide text escaping | & < > " ' escaped in titles and descriptions | server/src/spike/xmltv.ts:22-31 | Proved | routes.test.ts:147 ('Example Show & Friends', 'The First <Morning>') | |
+| Guide drops characters XML forbids | A control character or lone surrogate in an overview doesn't break the guide | server/src/spike/xmltv.ts:18-25 | Proved | routes.test.ts:366-378 | |
+| Guide episode number | xmltv_ns season-1.episode-1.; left out when either is missing or 0 | server/src/spike/xmltv.ts:74-78 | Proved | routes.test.ts:164-175 ('0.4.', '0.5.'); the left-out branch is read only | |
+| Guide title for an episode or a film | Series name as title and episode name as sub-title; a film's own name, no sub-title | server/src/spike/xmltv.ts:66-70 | Read OK | Episode branch tested (routes.test.ts:164); film branch (seriesName null) read only | |
+| Guide names a missing episode | 502 "Jellyfin has no episode N (id) for this user." | server/src/spike/routes.ts:54-63, 99-101 | Proved | routes.test.ts:180-188 | |
+| Guide episode without a running time | 502 naming the episode | server/src/spike/xmltv.ts:51-53, routes.ts:99-101 | Read OK | guideProgrammes throws; the route answers 502 with the reason. No test | |
+| Guide while watched follows the stream | Episode 1 lasts its stitched segments, so the guide changes episode where the stream does | server/src/spike/xmltv.ts:54, channel.ts:91-106, routes.ts:96-97 | Proved | routes.test.ts:343-363 (stop +40 s = 4 stitched segments) | |
+| Guide while no one is tuned in | From the request time, running times, less the start for episode 1 | server/src/spike/xmltv.ts:49-58, routes.ts:97 | Proved | routes.test.ts:147-175, routes.test.ts:355-361 | |
+| Guide and stream agree in Jellyfin | What Jellyfin's guide says is on is what a tuned-in viewer sees | server/src/spike/routes.ts:97, channel.ts:73-76, hls.ts:82-88 | Gap | An idle guide is anchored at the moment it is read; every tune-in starts at the start position at the moment of tuning in. They agree only if Jellyfin re-reads the guide after the tune-in, and nothing tells the tester to. Bears on the client matrix's "Guide shows now and next". F2 | #171 |
+| Start past the end of episode 1: guide | Same answer as the stream: 502 naming GGTV_SPIKE_START_SECONDS | server/src/spike/xmltv.ts:54-55 | Fails | `Math.max(0, ...)` turns a negative length into a zero-length episode 1 and answers 200, while the stream answers 502. F3 | #169 |
+| Same user rule on guide and stream | Both are built only from episodes the configured user can see | server/src/spike/routes.ts:54-63 vs channel.ts:27-52 | Fails | The guide asks /Items for GGTV_SPIKE_USER_ID; the stream reads master.m3u8 with the API key and no user. An episode the user can't see: guide 502, stream 200. F4 | #170 |
+| GET /spike/channel.m3u8 stitched order | Episode 1 from the start position, #EXT-X-DISCONTINUITY, then episode 2, all Jellyfin segments | server/src/spike/routes.ts:104-115, channel.ts:27-58, hls.ts:89-125 | Proved | routes.test.ts:192-227 asserts every line | |
+| Stream answer headers | application/vnd.apple.mpegurl, no-cache | server/src/spike/routes.ts:111 | Proved | routes.test.ts:203-204 | |
+| Jellyfin playlist reads carry the key in the header only | master.m3u8 and main.m3u8 fetched with Token in Authorization, never in the URL; deviceId and per-episode playSessionId sent | server/src/spike/channel.ts:33-42, jellyfin/streams.ts:77-87, jellyfin/http.ts:163-173 | Proved | routes.test.ts:229-251 | |
+| Segment URL signing | Resolved under /Videos/{id}/, path prefix kept, old key replaced by ApiKey, other hosts refused | server/src/spike/hls.ts:70-80 | Proved | hls.test.ts:55-70 | |
+| Segment key reaches only Jellyfin | The API key never reaches a client | server/src/spike/hls.ts:63-80, routes.ts:104-115 | Gap | Any LAN caller of /spike/channel.m3u8 reads the key on every segment. Now warned at start-up (config.ts:58-65); FINDINGS.md section 3 shows Jellyfin needs a key on each segment (#92). Carried from gate 0.1.2 F2. F5 | #92 (from #14, gate 0.1.2 F2) |
+| Join point at tune-in | The playing segment sits third from the end, where players join | server/src/spike/hls.ts:89-105 | Proved | hls.test.ts:73-88; routes.test.ts:197-199 | |
+| Live window moves with the clock | Media and discontinuity sequences count what has left; up to 6 segments | server/src/spike/hls.ts:96-120 | Proved | hls.test.ts:90-109; routes.test.ts:255-275 | |
+| Discontinuity leaves the window | Discontinuity sequence goes up by one and the tag is no longer written | server/src/spike/hls.ts:98-103, 115-118 | Proved | hls.test.ts:104-107 (+75 s: DSN 1, no tag) | |
+| Target duration | Whole seconds, at least every segment's length | server/src/spike/hls.ts:106 | Read OK | ceil of the longest segment: 6.006 s segments (FINDINGS.md section 3) give 7, as Jellyfin's own. Tests use 10 s only | |
+| Past the end of both episodes | Last segment kept, #EXT-X-ENDLIST | server/src/spike/hls.ts:92, 121-123 | Proved | hls.test.ts:111-124 | |
+| Idle reset | After 60 s without a stream request, a new tune-in from the start with new Jellyfin sessions | server/src/spike/channel.ts:12, 70-77 | Proved | routes.test.ts:255-275 (8 calls, new playSessionId) | |
+| Guide requests don't keep a tune-in alive | Only stream requests count as watching | server/src/spike/channel.ts:77, 89, 93 | Read OK | lastRequestAt is set only in playlist(); startedAt and episodeSeconds only read it | |
+| Simultaneous first requests | Share one Jellyfin read | server/src/spike/channel.ts:73-76 | Read OK | tuneIn is set before the await, so a second request reuses the promise. No test | |
+| Jellyfin refuses | 502 with the reason and no key; the next request tries again | server/src/spike/channel.ts:78-86, routes.ts:109-114 | Proved | routes.test.ts:286-302 | |
+| Guide while the tune-in's read failed | Falls back to running times | server/src/spike/channel.ts:96-105 | Read OK | The rejected read is caught and null returned; the stream request that started it reports the failure. No test | |
+| Start past the end of episode 1: stream | 502 naming GGTV_SPIKE_START_SECONDS | server/src/spike/channel.ts:43-46 | Proved | routes.test.ts:304-310 | |
+| Clock moves back (time sync) | No crash, no negative window | server/src/spike/channel.ts:73, 79, hls.ts:92 | Read OK | A negative position keeps segment 0 playing; all times are UTC milliseconds, so a clock change (BST) does nothing | |
+| Read Jellyfin's media playlist | Segments with durations, CRLF accepted; non-HLS, empty or durationless refused | server/src/spike/hls.ts:31-52 | Proved | hls.test.ts:28-42 | |
+| Start at a position | Keep from the segment playing at the start; none past the end | server/src/spike/hls.ts:55-61 | Proved | hls.test.ts:44-53 | |
+| Spike request log | One line per request: time, path without query, user agent, remote address; no key | server/src/spike/routes.ts:31-39 | Proved | routes.test.ts:313-341 | |
+| Jellyfin call log lines | Each Jellyfin call logged by path and status, no query or key | server/src/spike/routes.ts:68-75, jellyfin/http.ts:125, 129, 134 | Read OK | The real client logs `jellyfin <METHOD path> <status>` with the query cut; tests use the fake client | |
+| Strict XML reader for the guide tests | Refuses what Jellyfin couldn't read: bare &, misnested or unclosed tags, text outside the root, repeated attributes, forbidden characters | server/src/spike/testing/xml.ts:31-85 | Proved | xml.test.ts:6-32 | |
+| Stitched channel through Jellyfin's tuner and clients | Jellyfin takes the M3U and XMLTV, segments with ApiKey play, playback crosses the discontinuity, players keep up | server/src/spike/ (whole) | Not checked | Needs the dev Jellyfin and devices: FINDINGS.md client matrix is all "Owner to fill"; R1 and R3 not checked | |
+| Jellyfin transcodes after an idle reset | Old streaming sessions end | server/src/spike/channel.ts:73-75 | Not checked | Each tune-in opens two sessions and never calls stopEncoding (jellyfin/streams.ts:93-98); whether Jellyfin ends them is FINDINGS.md R2, not observed | |
+| Owner can set up and run the spike test | Steps to turn it on and register its URLs in Jellyfin, where a person reads | README.md, docs/FINDINGS.md | Gap | No file outside the code names GGTV_SPIKE or the three URLs (docs/plans and RELEASE_NOTES.md not searched: barred during the audit). The client matrix asks the owner to "play the spike channel". F6 | #171 |
+| Spike settings shown (rule 4, no hidden settings) | Every setting shown with its default, explanation and reset, or an owner-recorded exception | server/src/spike/config.ts:1-3 | Gap | Environment-only; config.ts calls this "a deliberate, temporary exception", but no owner decision in CLAUDE.md records it. Owner decision. F7 | #172 |

@@ -105,4 +105,4 @@ is what it catches.
 
 | Audit | Known defects | Found blind | Missed, and why |
 | --- | --- | --- | --- |
-| (none yet) | | | |
+| First full `/function-audit all`, 2026-12-22 (before 0.1.11; 4 areas, 68 of 68 files, 247 rows; check sample: 8 `Read OK` and 4 `Fails` re-traced, all confirmed) | 5 open defects in the audited areas: #51 (no settings route), #52 (Jellyfin key and address unreachable), #92 (segment key on the LAN), #71 (colours without `light-dark()`), #91 (one malformed list entry fails the whole list) | 3 of 5: #51, #52, #92 | #71: the gui auditor traced the missing `light-dark()` support but judged only readability, so the row passed although the green/red meaning is lost; the function's own promise (its colour) is the measure. #91: the data matrix had no line for malformed data from an outside system. Method changed: both added to the data matrix in `.claude/agents/function-auditor.md` |
