@@ -65,6 +65,18 @@ async function readEpisodes(http: JellyfinHttp, config: SpikeConfig): Promise<Je
 export function registerSpikeRoutes(app: FastifyInstance, options: SpikeOptions, version: string): void {
   const { config } = options;
   const now = options.now ?? Date.now;
+  const notReady = `The spike is on, but: ${config.problems.join(' ')}`;
+  if (config.problems.length > 0) {
+    // Not set up right: each spike URL answers 503 naming the problems, and the Jellyfin client is never built, so a
+    // key it would refuse can't stop GGTV starting (#163).
+    for (const path of Object.values(SPIKE_PATHS)) {
+      app.get(path, async (request, reply) => {
+        logSpikeRequest(request, now());
+        return sendText(reply, 503, notReady);
+      });
+    }
+    return;
+  }
   const http =
     options.http ??
     createJellyfinHttp({
@@ -74,13 +86,9 @@ export function registerSpikeRoutes(app: FastifyInstance, options: SpikeOptions,
       log: (line) => app.log.info(line),
     });
   const channel = createSpikeChannel(http, config, now);
-  const notReady = `The spike is on, but: ${config.problems.join(' ')}`;
 
   app.get(SPIKE_PATHS.channels, async (request, reply) => {
     logSpikeRequest(request, now());
-    if (config.problems.length > 0) {
-      return sendText(reply, 503, notReady);
-    }
     const streamUrl = `${request.protocol}://${request.host}${SPIKE_PATHS.stream}`;
     return reply.type('audio/x-mpegurl; charset=utf-8').send(renderChannelList(streamUrl));
   });
@@ -88,9 +96,6 @@ export function registerSpikeRoutes(app: FastifyInstance, options: SpikeOptions,
   app.get(SPIKE_PATHS.guide, async (request, reply) => {
     const time = now();
     logSpikeRequest(request, time);
-    if (config.problems.length > 0) {
-      return sendText(reply, 503, notReady);
-    }
     try {
       const episodes = await readEpisodes(http, config);
       const stitched = await channel.episodeSeconds();
@@ -103,9 +108,6 @@ export function registerSpikeRoutes(app: FastifyInstance, options: SpikeOptions,
 
   app.get(SPIKE_PATHS.stream, async (request, reply) => {
     logSpikeRequest(request, now());
-    if (config.problems.length > 0) {
-      return sendText(reply, 503, notReady);
-    }
     try {
       const playlist = await channel.playlist();
       return reply.header('cache-control', 'no-cache').type('application/vnd.apple.mpegurl').send(playlist);

@@ -14,18 +14,23 @@ GGTV is still in its foundation releases: it doesn't create channels yet. What's
 - **One container beside Jellyfin,** with its data in a single SQLite file and a small status page on port 8410.
 - **The connection to Jellyfin** that every later feature talks through, supporting Jellyfin 12.4.0 and later.
 - **A feasibility test mode,** off by default, that checks whether Jellyfin's Live TV plays a channel GGTV stitches
-  from Jellyfin's own video. What the first runs on a real server found is in `docs/FINDINGS.md`.
+  from Jellyfin's own video. What the first runs on a real server found is in `docs/FINDINGS.md`. A mistake in its
+  settings (a missing value, a key a header can't carry, a wrong address) never stops GGTV: it is named at start-up
+  and on the test mode's URLs, and the rest of GGTV keeps running.
 - **The full data store** for channels, queues, viewing sessions, playlist mirrors, the activity log and settings
-  (each setting with a default and a one-line explanation), created on first start and kept on every update.
+  (each setting with a default and a one-line explanation), created on first start and kept on every update. A saved
+  setting an update can no longer use is kept beside its default, never dropped silently.
+- **Encrypted storage for the Jellyfin API key,** with its own key file, `ggtv.key`, beside the database (the screen
+  to enter the key comes with the setup wizard).
 - **Safe updates.** GGTV refuses to start, before it touches your data, if your database was written by a newer
   release or doesn't match the database changes this release knows. The message says your data hasn't been changed
   and what to do. A problem with the `/data` folder itself (missing, read-only or full) is reported as such.
 
 Design v2 (`docs/reference/2026-12-15-design-v2.md`) widens the purpose: besides "keep watching" channels, each person
 can build channels from their own media (start fresh, new arrivals, rewatch, watchlists, whole libraries), still with
-nothing GGTV invents. What comes next, in order, is in the roadmap (`docs/plans/2026-11-26-roadmap.md`): the encrypted
-API key and channel rules, then the queue engine, the channel list and guide, playback, watch-state tracking, the
-playlist mirror and the full settings GUI.
+nothing GGTV invents. What comes next, in order, is in the roadmap (`docs/plans/2026-11-26-roadmap.md`): channel rules
+and the fixes from the first full audit, then the queue engine, the channel list and guide, playback, watch-state
+tracking, the playlist mirror and the full settings GUI.
 
 ## Running it
 

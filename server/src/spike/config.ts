@@ -1,3 +1,5 @@
+import { headerSafe } from '../jellyfin/http.js';
+
 // The feasibility spike's settings (#14), read from the environment because there is no settings store until #17.
 // This is a deliberate, temporary exception to "no hidden settings": the spike is a test harness for stage 0, off
 // unless GGTV_SPIKE=1, and stage 3 removes it together with these variables.
@@ -39,6 +41,22 @@ export function readSpikeConfig(env: NodeJS.ProcessEnv): SpikeConfig | null {
   const startIsValid = Number.isInteger(start) && start >= 0;
   if (!startIsValid) {
     problems.push('GGTV_SPIKE_START_SECONDS must be a whole number of seconds, 0 or more.');
+  }
+  const url = value('GGTV_SPIKE_JELLYFIN_URL');
+  if (url !== '' && !(URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol))) {
+    problems.push('GGTV_SPIKE_JELLYFIN_URL must be an http:// or https:// address.');
+  } else if (url.includes('?') || url.includes('#') || url.includes('@')) {
+    // A path such as http://host/jellyfin is a Jellyfin base address, but a ? or # (an address copied from the
+    // browser) would swallow every request path, and fetch refuses an address holding a login.
+    problems.push(
+      'GGTV_SPIKE_JELLYFIN_URL must be just the server address, such as http://jellyfin:8096, with no login, ? or #.',
+    );
+  }
+  // A key no HTTP header could carry would stop GGTV starting when the spike's Jellyfin client is built, and an address
+  // without http:// fails every request, so both are named here and the spike's URLs answer 503 instead (#163).
+  const key = value('GGTV_SPIKE_API_KEY');
+  if (key !== '' && !headerSafe(key)) {
+    problems.push("GGTV_SPIKE_API_KEY holds a character an HTTP header can't carry.");
   }
   return {
     jellyfinUrl: value('GGTV_SPIKE_JELLYFIN_URL'),

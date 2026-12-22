@@ -81,3 +81,42 @@ describe('spikeStartupWarning', () => {
     expect(config && spikeStartupWarning(config)).toBe(`${ON} It is not ready: GGTV_SPIKE_API_KEY is not set.`);
   });
 });
+
+describe('readSpikeConfig with an address or key Jellyfin would refuse (#163)', () => {
+  const FINE = { ...FULL, GGTV_SPIKE_JELLYFIN_URL: 'https://jellyfin.example:8920' };
+  const SCHEME = 'GGTV_SPIKE_JELLYFIN_URL must be an http:// or https:// address.';
+  const SERVER_ONLY =
+    'GGTV_SPIKE_JELLYFIN_URL must be just the server address, such as http://jellyfin:8096, with no login, ? or #.';
+  const problemsFor = (url: string) => readSpikeConfig({ ...FINE, GGTV_SPIKE_JELLYFIN_URL: url })?.problems;
+
+  it('takes an https:// address, an address with a path prefix, and a plain key', () => {
+    expect(readSpikeConfig(FINE)?.problems).toEqual([]);
+    expect(problemsFor('http://jellyfin.example/jellyfin')).toEqual([]);
+  });
+
+  it('names an address that is not http or https, or does not parse at all, and never throws', () => {
+    for (const url of ['jellyfin:8096', 'ftp://jellyfin:8096', '192.168.1.10:8096', 'jellyfin 8096']) {
+      expect(problemsFor(url)).toEqual([SCHEME]);
+    }
+  });
+
+  it('names an address copied with a login, a ? or a #', () => {
+    const copied = [
+      'http://jellyfin:8096/web/#/home.html',
+      'http://jellyfin:8096/?x=1',
+      'http://jellyfin:8096/#',
+      'http://user:pass@jellyfin:8096',
+    ];
+    for (const url of copied) {
+      expect(problemsFor(url)).toEqual([SERVER_ONLY]);
+    }
+  });
+
+  it('names a key holding a character an HTTP header cannot carry', () => {
+    for (const key of ['"abc"', 'café-key']) {
+      expect(readSpikeConfig({ ...FINE, GGTV_SPIKE_API_KEY: key })?.problems).toEqual([
+        "GGTV_SPIKE_API_KEY holds a character an HTTP header can't carry.",
+      ]);
+    }
+  });
+});

@@ -158,4 +158,11 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
 - 0.1.10: a new migration's fingerprint comes from a scratch run of the exact text (the test's failure prints it); put
   it in its own order after the migration order. Write a migration's SQL as one single-quoted line when it fits in 120
   columns, so the order has no `.join('\n')` (escape notation the coder retypes literally).
+- 0.1.11 (#163): orders drafted first in a scratch `git worktree` under `nimbalyst-local/` (it resolves the root
+  `node_modules`: tsc, ESLint, Prettier, and Vitest with `--root server src/<dir>`, new tests failing on the old code)
+  came back exact in one run each. Review is then one `git diff --no-index --ignore-cr-at-eol <draft> <file>`.
+  Remove the worktree before queueing, or root Vitest picks its copies up.
+- 0.1.11: `queue-orders.ps1 -Orders` takes repo-relative paths (`nimbalyst-local/work-orders/<v>/<order>.md`), not
+  bare order names. Never edit `CLAUDE.md`, `AGENTS.md` or `opencode.json` while an order runs: the guard puts it back
+  and fails that order (exit 6) even when the coder's own edit was right.
 - 2026-12-21 (0.1.11): when an order's Goal wording is close to a comment it asks for, the coder may copy the Goal text into the comment instead. Keep the Goal's wording unlike the comment line, and give the comment only in "Replace with exactly".

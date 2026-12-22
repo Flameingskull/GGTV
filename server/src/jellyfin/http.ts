@@ -61,7 +61,7 @@ export function buildUrl(baseUrl: string, path: string, query: Query = {}): stri
 }
 
 // Printable ASCII without '"': any other character can't go in a quoted value of the Authorization header.
-function headerSafe(value: string): boolean {
+export function headerSafe(value: string): boolean {
   return /^[\x20\x21\x23-\x7e]*$/.test(value);
 }
 

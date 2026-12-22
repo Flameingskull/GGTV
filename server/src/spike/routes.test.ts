@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { TEST_API_KEY, TEST_BASE_URL, fakeClient } from '../jellyfin/testing/fake-fetch.js';
 import type { FakeAnswer, FakeCall, FakeClient } from '../jellyfin/testing/fake-fetch.js';
-import { readSpikeConfig } from './config.js';
+import { readSpikeConfig, spikeStartupWarning } from './config.js';
 import type { SpikeConfig } from './config.js';
 import { parseXml } from './testing/xml.js';
 
@@ -394,6 +394,36 @@ describe('the spike with ids copied with dashes and capitals', () => {
     expect((await app.inject({ method: 'GET', url: '/spike/channel.m3u8' })).statusCode).toBe(200);
     expect(new URL(client.calls[0].url).searchParams.get('mediaSourceId')).toBe(EPISODE_1);
     expect(new URL(client.calls[2].url).searchParams.get('mediaSourceId')).toBe(EPISODE_2);
+    await app.close();
+  });
+});
+
+describe('the spike with a key or address Jellyfin would refuse (#163)', () => {
+  const ENV = {
+    GGTV_SPIKE: '1',
+    GGTV_SPIKE_JELLYFIN_URL: 'jellyfin:8096',
+    GGTV_SPIKE_API_KEY: '"abc"',
+    GGTV_SPIKE_USER_ID: 'u0000000000000000000000000000001',
+    GGTV_SPIKE_EPISODE_1: EPISODE_1,
+    GGTV_SPIKE_EPISODE_2: EPISODE_2,
+  };
+  const PROBLEMS = [
+    'GGTV_SPIKE_JELLYFIN_URL must be an http:// or https:// address.',
+    "GGTV_SPIKE_API_KEY holds a character an HTTP header can't carry.",
+  ];
+
+  it('still starts GGTV, and names both mistakes at start-up and at every spike URL', async () => {
+    const config = readSpikeConfig(ENV);
+    expect(config?.problems).toEqual(PROBLEMS);
+    expect(config && spikeStartupWarning(config)).toContain(`It is not ready: ${PROBLEMS.join(' ')}`);
+    db = new Database(':memory:');
+    // No fake client: buildApp makes the spike's own Jellyfin client, as index.ts does, and must still resolve.
+    const app = await buildApp({ version: '0.1.2', db, spike: { config: config ?? CONFIG } });
+    for (const url of ['/spike/channels.m3u', '/spike/guide.xml', '/spike/channel.m3u8']) {
+      const response = await app.inject({ method: 'GET', url });
+      expect(response.statusCode).toBe(503);
+      expect(response.body.trim()).toBe(`The spike is on, but: ${PROBLEMS.join(' ')}`);
+    }
     await app.close();
   });
 });
