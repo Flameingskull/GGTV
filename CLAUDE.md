@@ -146,6 +146,10 @@ Owner decisions about what GGTV is and how it behaves, dated, one short paragrap
 - **2026-11-26, users and visibility.** 2 to 5 Jellyfin users, with both private and shared channels. Per-user channels
   are the default, so the guide stays truthful and progress goes to the right person. Shared channels are an admin
   feature, filtered per viewer, and each viewer keeps their own progress.
+- **2026-12-22, Jellyfin problems never stop GGTV.** A bad, missing or refused Jellyfin API key, a wrong address or
+  an unreachable server never stops GGTV starting or running: GGTV stays up, its GUI and `/healthz` answer, and it
+  shows that it can't connect to Jellyfin and why, as the *arr stack and similar media services do. Every Jellyfin
+  path (start-up, the spike, the connection check, sync) follows this.
 - **2026-11-26, access.** The GUI is reached on the home network only (`http://<server>:8410`). There's no reverse-proxy
   or remote-access work. Channel endpoints stay on the LAN/Docker network.
 - **2026-11-26, metadata.** There's no TMDb key for now. Enrichment stays optional, Jellyfin's own metadata comes first,
