@@ -19,9 +19,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      # Every source file belongs to an audit area, so the audits can't quietly skip code, and every finding in a
-      # ledger names its issue.
+      # Every source file belongs to an audit area and is listed as read in that area's function ledger, so the audits
+      # can't quietly skip code, and every finding in a ledger names its issue.
       - name: Check audit coverage
-        run: python3 -I .github/scripts/audit_coverage.py --findings
+        run: python3 -I .github/scripts/audit_coverage.py --findings --ledgers
       - name: Build and test
         run: bash .github/scripts/ci-build.sh check

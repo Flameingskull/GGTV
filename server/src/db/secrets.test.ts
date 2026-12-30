@@ -159,5 +159,21 @@ describe('the Jellyfin API key at rest', () => {
     expect(statSync(target).isDirectory()).toBe(true);
   });
 
+  it("refuses a key a header can't carry, and stores nothing", () => {
+    const refusal = "The Jellyfin API key holds a character an HTTP header can't carry.";
+    for (const key of ['"abc"', 'café-key']) {
+      expect(() => setJellyfinApiKey(db, keyPath, key)).toThrow(refusal);
+      expect(getJellyfinApiKey(db, keyPath)).toEqual({ status: 'none' });
+    }
+    expect(existsSync(keyPath)).toBe(false);
+    setJellyfinApiKey(db, keyPath, API_KEY);
+    expect(() => setJellyfinApiKey(db, keyPath, '"abc"')).toThrow(refusal);
+    expect(getJellyfinApiKey(db, keyPath)).toEqual({ status: 'ok', value: API_KEY });
+    // A key saved before this check existed still reads.
+    const older = encryptSecret(loadOrCreateKey(keyPath), 'jellyfin_api_key', '"abc"');
+    db.prepare('UPDATE secrets SET value = ?').run(older);
+    expect(getJellyfinApiKey(db, keyPath)).toEqual({ status: 'ok', value: '"abc"' });
+  });
+
   // END OF TESTS
 });

@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type Database from 'better-sqlite3';
+import { headerSafe } from '../jellyfin/http.js';
 import { MOUNT_HINT } from './errors.js';
 
 // Secrets at rest (#17): each is encrypted with AES-256-GCM under this install's own key, 32 random bytes in the key
@@ -166,6 +167,10 @@ export function setJellyfinApiKey(db: Database.Database, keyPath: string, value:
   const trimmed = value.trim();
   if (trimmed === '') {
     throw new Error('The Jellyfin API key must not be empty.');
+  }
+  // The Jellyfin client refuses such a key, so it is refused here, where the person can still correct it (#179).
+  if (!headerSafe(trimmed)) {
+    throw new Error("The Jellyfin API key holds a character an HTTP header can't carry.");
   }
   const stored = encryptSecret(loadOrCreateKey(keyPath), JELLYFIN_API_KEY, trimmed);
   db.prepare(

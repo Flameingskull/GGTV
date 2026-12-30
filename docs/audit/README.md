@@ -94,9 +94,9 @@ the functions that build touched. So a ledger can hold partial rows:
   ledger says what was found about that function, and nothing about the rest of the area.
 - **Independent.** Coders never write ledgers. Rows are written before CI has run the tests they name, and a failed run
   publishes nothing, so a green release is what confirms `Proved` and `Verified`.
-- **Checks.** `audit_coverage.py --findings` runs in every build: each finding in any existing ledger names its issue, or
-  is gone. It checks no file coverage, so partial ledgers pass it. They correctly keep failing `--ledgers` and
-  `--code-ledgers` until a full audit replaces them.
+- **Checks.** `audit_coverage.py --findings --ledgers` runs in every build and in CI (#178): each finding in any existing
+  ledger names its issue, or is gone, and each source file has a `Yes` files-read row in its area's function ledger. The
+  code ledgers are partial, so they correctly keep failing `--code-ledgers` until a full code audit replaces them.
 
 ## Calibration
 

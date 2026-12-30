@@ -62,6 +62,8 @@ for those files. Its last lines say who runs:
 - Above about 12 changed source files: split each role by audit area, as it lists. No further than that: every
   agent starts with `CLAUDE.md` and its own file already loaded.
 - A new source file it can't place goes into `docs/audit/areas.txt` first.
+- A build that adds a source file always runs a function auditor for that area, even when nothing a person experiences
+  changed: the file needs its files-read row in the area's function ledger.
 
 **Model:** inherit. Never downgrade an auditor, including in `/safe-build`. `/slice-build` counts the auditors as its
 exception to spawning no backlog agents. They are read-only.
@@ -86,6 +88,8 @@ Build gate mode: follow the "Build gate mode" section of your agent file.
 Your whole brief is <folder>/gate/pack.md and the files beside it<, for your areas: diff-<area>.patch, rows-*-<area>.md>.
 Your findings file, <folder>/gate/findings-<function | code>[-<area>].md, already exists with only a heading: add
 your findings to it with your edit tool as you go (never Write it anew), and merge your ledger rows.
+Function auditor only: read every source file the pack lists as added or untracked in full, and add its files-read row
+(`| <file> | Yes |`) to its area's ledger.
 Return (12 lines at most): functions checked, the count of each result, each finding as one line (id, result, cause,
 item, title), what you couldn't check, and the findings file's path.
 ```
@@ -158,11 +162,11 @@ For each finding left over, with the same actions as step 5 of `/function-audit`
 Then run:
 
 ```bash
-python .github/scripts/audit_coverage.py --findings
+python .github/scripts/audit_coverage.py --findings --ledgers
 ```
 
-It must pass: every finding in a ledger names its issue. `--ledgers` isn't this check. It requires a full audit, so a
-ledger written only by gates correctly keeps failing it until the first full audit replaces that ledger.
+It must pass: every finding in a ledger names its issue, and every source file has its files-read row (`--ledgers`). CI
+runs the same check since 0.1.12 (#178), so a build that adds a file without its row fails.
 
 ## 7. After the push
 
