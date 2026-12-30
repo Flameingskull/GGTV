@@ -375,7 +375,7 @@ Only once the coder worker has finished the primary list (`queue-orders.ps1 -Sta
 corrections done; "Rules": audit after the coding), invoke the `build-audit` skill with the build type and base
 ref: one audit by fresh auditors from the pack, covering everything the build coded, one fix round queued behind
 the primary list, reviewed by its owner, never re-audited. Gate the last commit (`-Head`), so the auditors read a
-snapshot. `python .github/scripts/audit_coverage.py --findings` must pass. If
+snapshot. `python .github/scripts/audit_coverage.py --findings --ledgers` must pass. If
 this version is at or past the full audit's next-due version in `CLAUDE.md` rule 8, say so as the command directs.
 
 ### 7. Release notes and commit

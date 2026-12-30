@@ -1,7 +1,8 @@
 # Function audit: platform
 
 > Audited 2026-12-22 against 0.1.11-2 (full audit, `/function-audit all`). Files read in full: 23 of 23.
-> Results: 70 Proved, 10 Read OK, 1 Fails, 4 Gap, 4 Not checked.
+> Results: 73 Proved, 11 Read OK, 0 Fails, 6 Gap, 4 Not checked.
+> Build gate 0.1.12: 16 functions checked.
 
 Paths followed outside the area, read to trace a function to its result (no rows of their own here): `Dockerfile`,
 `docker-entrypoint.sh`, `.github/scripts/ci-build.sh`, `.github/scripts/smoke-image.sh`, `.nvmrc`, `package.json`,
@@ -57,15 +58,15 @@ Paths followed outside the area, read to trace a function to its result (no rows
 
 | Function | Expected | Where | Result | Evidence | Issue |
 | --- | --- | --- | --- | --- | --- |
-| `/healthz` when the database works | 200, `{status: ok, version, database: ok}` | server/src/app.ts:43-58 | Proved | app.test.ts "answers 200 with the version when the database works" | |
-| `/healthz` when the database is closed | 503, `{status: error, database: error}` | server/src/app.ts:53-57 | Proved | app.test.ts "answers 503 when the database is not available" | |
+| `/healthz` when the database works | 200, `{status: ok, version, database: ok}` | server/src/app.ts:43-61 | Proved | app.test.ts "answers 200 with the version when the database works" | |
+| `/healthz` when the database is closed | 503, `{status: error, database: error}` | server/src/app.ts:53-60 | Proved | app.test.ts "answers 503 when the database is not available" | |
 | `/healthz` when another connection holds the write lock | 503 while locked, 200 once free | server/src/app.ts:46-52 | Proved | app.test.ts "answers 503 while another connection holds the write lock, and 200 once it is free" | |
 | `/healthz` when `/data` is read-only | 503 | server/src/app.ts:46-52 | Proved | app.test.ts "answers 503 when /data is read-only" | |
 | `/healthz` records the time of the last check | An ISO timestamp in `app_info.last_health_check` | server/src/app.ts:47-51 | Proved | app.test.ts write-lock test reads the row and round-trips it through `Date` | |
-| A failing health check says why | The comment promises "Logged only when something goes wrong"; the reason (SQLite code and message) reaches the container log | server/src/app.ts:41-42,53-55 | Fails | The `catch` drops the error and logs nothing, and the route's `logLevel: 'warn'` hides Fastify's info-level "request completed" line, so a 503 leaves no line at all. Docker's health log holds only the HEALTHCHECK command's exit code (Dockerfile:39 prints nothing) and the GUI says only "can't use its database in /data" (web/src/health.ts:64). F1 | #162 |
-| Health checks don't fill the log while healthy | No `/healthz` line in the log | server/src/app.ts:43 | Proved | app.test.ts "leaves out health checks and query strings" asserts the log has no `/healthz` | |
+| A failing health check says why | One warn line with the SQLite code and message in the container log | server/src/app.ts:53-58 | Proved | app.test.ts "logs why a failing health check failed, and nothing for a healthy one" (`SQLITE_BUSY`, level 40, one line) and "names a read-only database, and leaves the code out when the error has none" (`SQLITE_READONLY`, a closed database). Fixed in 0.1.12 | #162 |
+| Health checks don't fill the log while healthy | No line in the log | server/src/app.ts:43 | Proved | app.test.ts "leaves out health checks and query strings" asserts the log has no `/healthz`; "logs why a failing health check failed, and nothing for a healthy one" asserts no line before the failure and none after it recovers | |
 | Docker marks the container unhealthy | HEALTHCHECK fails on any non-2xx | Dockerfile:38-39 | Read OK | `r.ok ? 0 : 1`, a 503 exits 1; 3 retries at 30 s. smoke-image.sh:51 proves only that a HEALTHCHECK exists, not that it turns unhealthy | |
-| The request log never holds a query string | Method, path and caller only; a key in `?api_key=` never reaches the log | server/src/app.ts:25-35 | Proved | app.test.ts "leaves out health checks and query strings": three secrets in query strings, none in the log, `"url":"/index.html"` present | |
+| The request log never holds a query string | Method, path and caller only; a key in `?api_key=` never reaches the log | server/src/app.ts:25-35 | Proved | app.test.ts "leaves out health checks and query strings": three secrets in query strings, none in the log, `"url":"/index.html"` present; "logs why a failing health check failed..." asserts the same of the failing health check's line | |
 | Unknown route | 404 JSON `{message, error, statusCode}`, path-only log line | server/src/app.ts:62-66 | Proved | app.test.ts asserts the body for `/missing.js?api_key=...` and the log line without the query | |
 | Serve the GUI | `index.html` at `/`, files from `web/dist`, 404 for a missing file, `/healthz` still answered | server/src/app.ts:72-74 | Proved | app.test.ts "serves index.html at /, keeps /healthz and answers 404 for a missing file"; smoke-image.sh:41-42 in the image | |
 | Same health contract on the server and in the GUI | The GUI reads `status`, `version` and `database` as the server sends them | server/src/app.ts:17-21,56, web/src/health.ts:60-66 | Read OK | Field names and values match; `database: 'error'` maps to the /data message. The GUI side is the web area's | |
@@ -128,13 +129,15 @@ Paths followed outside the area, read to trace a function to its result (no rows
 
 | Function | Expected | Where | Result | Evidence | Issue |
 | --- | --- | --- | --- | --- | --- |
-| Save the Jellyfin API key encrypted | `v1:` value, never plain text, not in `settings`; reads back | server/src/db/secrets.ts:105-111,165-175 | Proved | secrets.test.ts "stores the key encrypted, never in plain text, and reads it back" (also key file 32 bytes, mode 0600 on Linux) | |
-| The key reads back after a restart; a new save replaces it | Same key file, one row, trimmed value | server/src/db/secrets.ts:87-91,165-175 | Proved | secrets.test.ts "reads the same key file after a restart, and a new save replaces the old value" | |
+| Save the Jellyfin API key encrypted | `v1:` value, never plain text, not in `settings`; reads back | server/src/db/secrets.ts:106-112,166-180 | Proved | secrets.test.ts "stores the key encrypted, never in plain text, and reads it back" (also key file 32 bytes, mode 0600 on Linux) | |
+| The key reads back after a restart; a new save replaces it | Same key file, one row, trimmed value | server/src/db/secrets.ts:88-92,166-180 | Proved | secrets.test.ts "reads the same key file after a restart, and a new save replaces the old value" | |
 | A value from another install | Asks for the key again | server/src/db/secrets.ts:160-161 | Proved | secrets.test.ts "gives each install its own key, so a value copied from another install asks for the key again" | |
 | Key file missing or damaged | `reenter` with KEY_MISSING or KEY_DAMAGED; a read never creates the file; a save replaces it | server/src/db/secrets.ts:150-156,87-101 | Proved | secrets.test.ts "asks for the key again when the key file is missing or damaged, and never makes a new one on a read" | |
 | A changed or malformed stored value | `reenter`, never throws; a value only decrypts under its own name | server/src/db/secrets.ts:114-131 | Proved | secrets.test.ts "asks for the key again when the stored value was changed, and never throws" | |
 | Key file can't be read | `unreadable` with the path and the /data hint; a save is refused and the row kept | server/src/db/secrets.ts:21-23,157-158,92-94 | Proved | secrets.test.ts "says what to fix when the key file cannot be read, and refuses to save" | |
-| An empty key, and clearing the key | Empty refused with no key file made; clear removes the row and keeps the key file | server/src/db/secrets.ts:166-169,178-180 | Proved | secrets.test.ts "refuses an empty key without making a key file, and clears a saved key" | |
+| An empty key, and clearing the key | Empty refused with no key file made; clear removes the row and keeps the key file | server/src/db/secrets.ts:167-170,183-185 | Proved | secrets.test.ts "refuses an empty key without making a key file, and clears a saved key" | |
+| A key a header can't carry | Refused with a sentence when saved; nothing stored, no key file made, an earlier key kept | server/src/db/secrets.ts:171-174 | Proved | secrets.test.ts "refuses a key a header can't carry, and stores nothing" ('"abc"' and 'café-key', with and without a saved key) | #179 |
+| A key saved before that check existed | Still reads back | server/src/db/secrets.ts:145-163 | Proved | secrets.test.ts "refuses a key a header can't carry, and stores nothing" stores '"abc"' as an earlier release would have and reads it | #179 |
 | Write the key file in one step | Temp file, fsync, rename; a crash's leftover temp replaced; 0600 | server/src/db/secrets.ts:48-65 | Proved | secrets.test.ts "replaces a damaged key file in one step, over a temporary file left by a crash" | |
 | A key file write that can't finish | Temp removed, what was there kept | server/src/db/secrets.ts:59-62 | Proved | secrets.test.ts "removes its temporary file and keeps what was there when a write cannot finish" | |
 | The key file survives a power cut | Folder entry flushed after the rename | server/src/db/secrets.ts:64,69-83 | Not checked | Needs a device and a power cut; the code fsyncs the file and the folder (skipped on Windows) | |
@@ -163,6 +166,9 @@ Paths followed outside the area, read to trace a function to its result (no rows
 | CI rejects badly formatted code | 3-space indent and double quotes fail | server/src/tooling/format.test.ts:31-43 | Proved | format.test.ts three tests; ci-build.sh:46 runs `format:check` on every build | |
 | CI tests on the Node version the image ships | `.nvmrc` exact and equal to every Dockerfile `FROM node:` | server/src/tooling/node-version.test.ts:22-33 | Proved | node-version.test.ts; pr.yml and build.yml use `node-version-file: .nvmrc` | |
 | Drift is named either way; a floating tag can't slip through | Mismatch lines both ways; floating tags skipped but the 2-stage count catches them | server/src/tooling/node-version.test.ts:27-40 | Proved | node-version.test.ts "reports a drifted stage either way, and skips a floating tag" and "names an exact Node version in both stages" | |
+| CI refuses a source file no function ledger lists as read | A missing or non-`Yes` files-read row fails both workflows | .github/scripts/audit_coverage.py:86-99,131-133, .github/workflows/build.yml:69, .github/workflows/pr.yml:25 | Read OK | Both run `--findings --ledgers`; a missing row is a problem and exit 1, which `PIPESTATUS` keeps through `tee`. Run on the gate's snapshot: 68 source files, 0 problems. No test drives the failing side | #178 |
+| A source file added after a build's gate gets its row | Someone is named to add it, and the build's own check is the one CI runs | .claude/skills/build-core/SKILL.md:378, .claude/skills/build-audit/SKILL.md:128-133 | Gap | build-core step 6 still names `--findings` alone, and once the auditors have ended nobody is told to add a row for a file a fix order or CI fix adds. Gate 0.1.12 F2 | #178 (instructions corrected in the same build) |
+| A failed coverage check names the file | The error summary says which file and why | .github/scripts/audit_coverage.py:141, .github/workflows/build.yml:194, .claude/scripts/watch-ci.ps1 | Gap | Both filters keep only `audit coverage: .*problem`, so the lines naming each file are dropped and only the total shows; the full log has them. Gate 0.1.12 F3 | #184 |
 
 ### Container behaviour reached through this area's start path
 

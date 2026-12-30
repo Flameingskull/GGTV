@@ -16,3 +16,5 @@ work orders go in `coder-orders.md`. No personal data, secrets or tracker item k
   as Claude-written at triage.
 - 2026-12-17: `Get-DirtyFiles` in `local-coder.ps1` sees only tracked or untracked working-tree files. Anything under
   `.git/` or ignored (`nimbalyst-local/`) needs its own check, as `Get-LocalFiles` and the protected-file guard do.
+- 2026-12-30: running tsc, ESLint, Prettier and all of `src/db` at once can push a slow database test past Vitest's 5
+  seconds (`schema.test.ts`); rerun that file alone before treating it as a failure.

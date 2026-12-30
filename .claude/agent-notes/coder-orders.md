@@ -166,3 +166,18 @@ Add this project's own lessons, and stack-specific ones, as they're learned.
   bare order names. Never edit `CLAUDE.md`, `AGENTS.md` or `opencode.json` while an order runs: the guard puts it back
   and fails that order (exit 6) even when the coder's own edit was right.
 - 2026-12-21 (0.1.11): when an order's Goal wording is close to a comment it asks for, the coder may copy the Goal text into the comment instead. Keep the Goal's wording unlike the comment line, and give the comment only in "Replace with exactly".
+- 0.1.12: generate a build's orders with a script that also applies each one to a scratch worktree: line numbers and file
+  line counts come from the result, and each find text is proved to be there once before anything is queued. Save the
+  finished result of every order as `drafts.patch` in the build folder; review compares the working tree with it.
+- 0.1.12: a `-Queue` file holds one repo-relative order path per line, with a line `# item <name>` before each item's
+  orders. Comma lists or bare order names stop the job before any order runs.
+- 0.1.12: an append at the end of a test file can bring the read tool's footer with it ("(End of file - total N lines)"
+  typed as the last line, 167-3), which the coder then can't match to delete: 908 failed edits in 37 min (#181). End
+  "Done when" with "the last line is `});`" or the marker, and name that footer in "Don't".
+- 0.1.12: the coder damaged right edits with further "tidying" edits (162-4, 167-3). Put in "Don't": "Make one edit, read
+  the file once, then report. If a check fails, answer no; don't edit again." Check neighbouring lines by number, not
+  the file's total line count.
+- 0.1.12: to undo a bad order, `git restore` the file, then `git apply` the accepted order's saved patch: that brings the
+  earlier result back exactly, line endings included.
+- 0.1.12: naming the neighbouring test in "Don't" didn't stop the coder replacing it at an end-of-file marker (179-2). For
+  an insertion, say "this one line and nothing more" at the find, and quote the line that must follow in "Done when".

@@ -7,9 +7,10 @@
 > Build gate 0.1.4: 8 functions checked (snapshot a9aa597; .nvmrc, dependabot.yml, build.yml, pr.yml read in full).
 > Build gate 0.1.5: 6 functions checked (snapshot 43bd345; dependabot.yml, eslint.config.js, package.json, Dockerfile read in
 > full; package-lock.json in its patch, checked by script).
+> Build gate 0.1.12: 6 functions checked (snapshot ecca6aedbc; build.yml, pr.yml and audit_coverage.py read in full).
 > Audited 2026-11-27 against 0.1.1 (build gate). Files read in full: 22 of 23 changed (package-lock.json checked by
 > script, not read line by line).
-> Results: 4 Verified, 23 Read OK, 4 Defect, 5 Risk, 4 Improve, 3 Not checked.
+> Results: 4 Verified, 25 Read OK, 4 Defect, 5 Risk, 5 Improve, 4 Not checked.
 
 ## Files
 
@@ -89,3 +90,7 @@
 | status.txt after a failed publish (acceptance of #77) | Build | .github/workflows/build.yml:182-192 | Not checked | Needs a release run with a failing step after "Build, test and package"; a green release only shows the success case | #77 |
 | `node:22.23.5-bookworm-slim` exists on Docker Hub | Build | Dockerfile:5,20 | Not checked | No network check here; CI's "docker image" step fails at the first FROM if the tag doesn't exist | #75 |
 | vite.config.ts, server/vitest.config.ts, web/index.html | Build, tests | web/vite.config.ts, server/vitest.config.ts, web/index.html | Read OK | Test globs match the files beside the code; jsdom for web, node for server; `<title>GGTV</title>` is what smoke-image.sh looks for | |
+| Both workflows run `audit_coverage.py --findings --ledgers` (#178) | Build gates | .github/workflows/build.yml:66-69, .github/workflows/pr.yml:22-25 | Read OK | Gate 0.1.12: build.yml keeps the exit code through `tee` (`PIPESTATUS[0]`); pr.yml runs it directly. Permissions, BUILD_OFFSET, versions and secrets untouched. Run on the snapshot: 68 source files, 0 problems, exit 0 | #178 |
+| check_ledger fails closed | Build gates | .github/scripts/audit_coverage.py:86-99 | Read OK | Gate 0.1.12: a missing ledger, an unlisted file and any state not starting with "yes" are each a problem, so exit 1. No test covers the script | #178 |
+| Unfiled function finding counted twice with both flags | Build gates | .github/scripts/audit_coverage.py:99, 129-133 | Improve | check_existing_findings and check_ledger both check the function ledgers, so one `Fails` row with no issue prints two lines and "2 problem(s)"; the check still fails; gate 0.1.12 F2 | #184 |
+| Check run passes with `--ledgers` (acceptance of #178) | Build | .github/workflows/pr.yml:22-25 | Not checked | Needs the pull request run; the same command passes on the snapshot | #178 |

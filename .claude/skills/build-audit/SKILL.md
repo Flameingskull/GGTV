@@ -158,6 +158,8 @@ For each finding left over, with the same actions as step 5 of `/function-audit`
   does them together (`build-core`, step 10).
 - **Add it to the roadmap:** the Issue map, a build stage, and the Status block's "Left" and "Next".
 - Write the issue number into its ledger rows.
+- A source file added after the auditors finished (by a fix order or a CI fix): the main session reads it in full and
+  adds its `| <file> | Yes |` row to its area's function ledger, and the file to `docs/audit/areas.txt`.
 
 Then run:
 

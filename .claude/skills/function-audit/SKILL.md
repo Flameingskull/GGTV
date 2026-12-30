@@ -62,8 +62,7 @@ during an audit, not even a one-line fix. Fixes are built later, from the issues
    - Write each issue number into its ledger rows, and put functions that matter most and rest on reading alone on the
      function-test issue, so they end up `Proved`.
    - Check the Clerk's checklist has no failures, then run `audit_coverage.py --ledgers`. It must pass.
-   - After the first full run, add `--ledgers` to the coverage step in `.github/workflows/build.yml` and `pr.yml` as an
-     edit for the next build, so a new file can't escape it, and set "Last full" in `CLAUDE.md` rule 8.
+   - Set "Last full" in `CLAUDE.md` rule 8. CI already runs the `--ledgers` check (#178), so a new file can't escape it.
 6. **Report.** Give the owner the coverage, the results by count, the catch rate, the serious findings in plain words,
    what was filed and which build stages it went to, and what remains unproved. Commit the ledgers and roadmap changes
    locally through the commit proposal, without pushing, because a push to `main` makes a release.

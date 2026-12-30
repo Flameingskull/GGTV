@@ -82,7 +82,8 @@ order, issue, ledger, release note or log. It ran Jellyfin 12.4.0 on 2026-11-26.
      has finished the build's primary list (every chosen item's orders and corrections), never holding up new code,
      and its fix orders queue behind that list. Same rule in GGTV and FitLens. Must-fix findings go back to the local coder as fix orders.
      Findings not caused by the build are filed, not fixed. Coders never write ledgers, and auditors still fix nothing.
-     `audit_coverage.py --findings` checks that every finding in a ledger names its issue.
+     `audit_coverage.py --findings --ledgers` (every build, and CI) checks that every finding in a ledger names its issue
+     and that every source file is listed as read.
    - **One pass, no loops (every build type).** Each work order gets one review and at most one correction order. The
      gate is one audit and one fix round. The fixes are reviewed by the order's owner, never re-audited, and there is
      no second round. Whatever is still wrong after that becomes a GitHub issue (tracker and roadmap too) for a later
