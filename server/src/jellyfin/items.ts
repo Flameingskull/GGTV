@@ -13,7 +13,7 @@ interface PageQuery {
   userId: string;
   startIndex?: number;
   limit?: number;
-  /** Extra fields to ask for. Default DEFAULT_ITEM_FIELDS. */
+  /** Extra fields to ask for, added to Overview and Genres (DEFAULT_ITEM_FIELDS). */
   fields?: readonly string[];
 }
 
@@ -51,20 +51,25 @@ function pageQuery(query: PageQuery): Record<string, string | number | readonly 
     userId: query.userId,
     startIndex: query.startIndex,
     limit: query.limit,
-    fields: query.fields ?? DEFAULT_ITEM_FIELDS,
+    fields: [...new Set([...DEFAULT_ITEM_FIELDS, ...(query.fields ?? [])])],
   };
 }
 
 /**
  * Library items with metadata and filters (GET /Items). A list of more than ID_BATCH_SIZE ids is asked for in
- * batches, so no address grows too long, and the answers are joined in batch order (startIndex and limit apply to
- * each batch). An empty id list answers no items without asking Jellyfin, which would read it as "every item".
+ * batches, so no address grows too long, and the answers are joined in batch order. A sort, limit or start index would
+ * apply to each batch, not to the whole list, so with that many ids any of them is a RangeError before any call. An
+ * empty id list answers no items without asking Jellyfin, which would read it as "every item".
  */
 export async function getItems(http: JellyfinHttp, query: ItemsQuery): Promise<ItemsPage> {
   if (query.ids !== undefined && query.ids.length === 0) {
     return { items: [], totalRecordCount: 0, startIndex: 0 };
   }
   if (query.ids !== undefined && query.ids.length > ID_BATCH_SIZE) {
+    const wholeList = [query.sortBy, query.sortOrder, query.startIndex, query.limit];
+    if (wholeList.some((value) => value !== undefined)) {
+      throw new RangeError(`sort, limit and start index can't be used with more than ${ID_BATCH_SIZE} ids`);
+    }
     const pages: ItemsPage[] = [];
     for (const ids of idBatches(query.ids)) {
       pages.push(await getItems(http, { ...query, ids }));

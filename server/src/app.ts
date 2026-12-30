@@ -38,9 +38,9 @@ function loggerOptions(logger: AppOptions['logger']) {
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: loggerOptions(options.logger) });
 
-  // Used by Docker's HEALTHCHECK (every 30 seconds) and by the GUI's server status. Logged only when something goes
-  // wrong, so the health checks don't fill the container log.
-  app.get('/healthz', { logLevel: 'warn' }, async (_request, reply) => {
+  // Used by Docker's HEALTHCHECK (every 30 seconds) and by the GUI's server status. A healthy check writes nothing, so
+  // the checks don't fill the container log; a failing one writes one line saying why (#162).
+  app.get('/healthz', { logLevel: 'warn' }, async (request, reply) => {
     let database: Health['database'] = 'ok';
     try {
       // A real write and a real read: a read-only, full or damaged /data fails here. (SELECT 1 never touches the file.)
@@ -50,8 +50,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       );
       write.run(new Date().toISOString());
       options.db.prepare('SELECT MAX(version) AS latest FROM schema_migrations').get();
-    } catch {
+    } catch (error) {
       database = 'error';
+      const code = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
+      const reason = `${code === undefined ? '' : ` (${code})`}: ${error instanceof Error ? error.message : String(error)}`;
+      request.log.warn({ code }, `Health check failed: GGTV can't use its database${reason}`);
     }
     const body: Health = { status: database === 'ok' ? 'ok' : 'error', version: options.version, database };
     return reply.code(database === 'ok' ? 200 : 503).send(body);

@@ -73,6 +73,13 @@ describe('getPlaylistItems', () => {
     expect(page.items[0].userData).toMatchObject({ playbackPositionTicks: 10506000000, played: false });
   });
 
+  it("adds a caller's fields to Overview and Genres", async () => {
+    const client = fakeClient(() => ({ json: { Items: [], TotalRecordCount: 0 } }));
+    await getPlaylistItems(client.http, PLAYLIST, { userId: USER, fields: ['ProviderIds', 'Genres'] });
+    expect(client.calls).toHaveLength(1);
+    expect(client.calls[0].url).toContain('&fields=Overview%2CGenres%2CProviderIds&');
+  });
+
   it('reads an empty playlist as no entries', async () => {
     const client = fakeClient(() => ({ json: { Items: [], TotalRecordCount: 0, StartIndex: 0 } }));
     await expect(getPlaylistItems(client.http, PLAYLIST, { userId: USER })).resolves.toEqual({

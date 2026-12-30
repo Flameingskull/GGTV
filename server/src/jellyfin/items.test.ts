@@ -120,6 +120,24 @@ describe('getItems', () => {
     expect(page.startIndex).toBe(0);
   });
 
+  it('refuses a sort, limit or start index with more than 100 ids, sending nothing', async () => {
+    const client = fakeClient(() => ({ json: { Items: [], TotalRecordCount: 0 } }));
+    const ids = Array.from({ length: 101 }, (_, index) => `id${index}`);
+    const refused = [{ sortBy: ['SortName'] }, { sortOrder: 'Descending' as const }, { startIndex: 0 }, { limit: 10 }];
+    for (const option of refused) {
+      await expect(getItems(client.http, { userId: 'u1', ids, ...option })).rejects.toMatchObject({
+        name: 'RangeError',
+        message: "sort, limit and start index can't be used with more than 100 ids",
+      });
+    }
+    expect(client.calls).toHaveLength(0);
+    await getItems(client.http, { userId: 'u1', ids });
+    expect(client.calls).toHaveLength(2);
+    await getItems(client.http, { userId: 'u1', ids: ids.slice(0, 100), sortBy: ['SortName'], limit: 10 });
+    expect(client.calls).toHaveLength(3);
+    expect(client.calls[2].url).toContain('&limit=10&');
+  });
+
   it('asks for 100 ids in one call, and answers no ids as no items without asking Jellyfin', async () => {
     const client = fakeClient(() => ({ json: { Items: [], TotalRecordCount: 0 } }));
     await getItems(client.http, { userId: 'u1', ids: Array.from({ length: 100 }, (_, index) => `id${index}`) });
@@ -130,6 +148,31 @@ describe('getItems', () => {
       startIndex: 0,
     });
     expect(client.calls).toHaveLength(1);
+  });
+});
+
+describe('the fields a read asks for', () => {
+  it("adds a caller's fields to Overview and Genres", async () => {
+    const client = fakeClient(() => ({ json: { Items: [], TotalRecordCount: 0 } }));
+    const query = { userId: 'u1', fields: ['ProviderIds', 'Genres'] };
+    await getItems(client.http, query);
+    await getNextUp(client.http, query);
+    await getEpisodes(client.http, 's1', query);
+    await getResumeItems(client.http, query);
+    expect(client.calls).toHaveLength(4);
+    for (const call of client.calls) {
+      expect(call.url).toContain('&fields=Overview%2CGenres%2CProviderIds&');
+    }
+  });
+
+  it('asks for Overview and Genres when a caller names no fields', async () => {
+    const client = fakeClient(() => ({ json: { Items: [], TotalRecordCount: 0 } }));
+    await getItems(client.http, { userId: 'u1' });
+    await getItems(client.http, { userId: 'u1', fields: [] });
+    expect(client.calls).toHaveLength(2);
+    for (const call of client.calls) {
+      expect(call.url).toContain('&fields=Overview%2CGenres&');
+    }
   });
 });
 

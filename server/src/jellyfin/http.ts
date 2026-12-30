@@ -48,9 +48,18 @@ export interface JellyfinHttp {
   send(method: 'POST' | 'DELETE', path: string, options?: SendOptions): Promise<unknown>;
 }
 
-/** Joins the server address, a path (which may carry its own query) and query values; lists become 'a,b'. */
+const BAD_ADDRESS = 'the Jellyfin address is not a valid http:// or https:// address';
+
+/**
+ * Joins the server address, a path (which may carry its own query) and query values; lists become 'a,b'. An address
+ * that isn't a full http:// or https:// one throws a TypeError.
+ */
 export function buildUrl(baseUrl: string, path: string, query: Query = {}): string {
   const url = new URL(baseUrl.trim().replace(/\/+$/, '') + path);
+  // 'jellyfin:8096' parses, with 'jellyfin:' as its scheme, and would fail later as an unreachable server (#164).
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new TypeError(BAD_ADDRESS);
+  }
   for (const [name, value] of Object.entries(query)) {
     if (value === undefined || value === null) {
       continue;
@@ -136,7 +145,7 @@ export function createJellyfinHttp(options: JellyfinHttpOptions): JellyfinHttp {
     try {
       url = buildUrl(options.baseUrl, path, query);
     } catch {
-      throw new JellyfinError('network', endpoint, 'the Jellyfin address is not a valid URL');
+      throw new JellyfinError('network', endpoint, BAD_ADDRESS);
     }
     const attempts = method === 'GET' ? retries + 1 : 1;
     let failure = new JellyfinError('network', endpoint, 'Jellyfin could not be reached');

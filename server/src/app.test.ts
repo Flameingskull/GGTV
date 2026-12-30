@@ -110,4 +110,49 @@ describe('the log', () => {
   });
 });
 
+describe('the log of the health check', () => {
+  it('logs why a failing health check failed, and nothing for a healthy one', async () => {
+    const lines: string[] = [];
+    const logger = { stream: { write: (line: string) => void lines.push(line) } };
+    const app = await buildApp({ version: '0.1.1', db, logger });
+    const check = async () => (await app.inject({ method: 'GET', url: '/healthz?api_key=secret' })).statusCode;
+    expect(await check()).toBe(200);
+    expect(lines).toEqual([]);
+    db.pragma('busy_timeout = 0');
+    const other = new Database(join(dir, 'test.db'));
+    other.exec('BEGIN EXCLUSIVE');
+    expect(await check()).toBe(503);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0])).toMatchObject({
+      level: 40,
+      code: 'SQLITE_BUSY',
+      msg: "Health check failed: GGTV can't use its database (SQLITE_BUSY): database is locked",
+    });
+    other.exec('ROLLBACK');
+    other.close();
+    expect(await check()).toBe(200);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toContain('secret');
+    await app.close();
+  });
+});
+
+describe('the log of a health check that cannot write', () => {
+  it('names a read-only database, and leaves the code out when the error has none', async () => {
+    db.close();
+    const readOnly = new Database(join(dir, 'test.db'), { readonly: true });
+    const lines: string[] = [];
+    const logger = { stream: { write: (line: string) => void lines.push(line) } };
+    const app = await buildApp({ version: '0.1.1', db: readOnly, logger });
+    expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(503);
+    readOnly.close();
+    expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(503);
+    await app.close();
+    expect(lines.map((line) => (JSON.parse(line) as { msg: string }).msg)).toEqual([
+      "Health check failed: GGTV can't use its database (SQLITE_READONLY): attempt to write a readonly database",
+      "Health check failed: GGTV can't use its database: The database connection is not open",
+    ]);
+  });
+});
+
 // END OF TESTS

@@ -26,7 +26,7 @@ export interface PlaylistItemsQuery {
   userId: string;
   startIndex?: number;
   limit?: number;
-  /** Extra fields to ask for. Default DEFAULT_ITEM_FIELDS. */
+  /** Extra fields to ask for, added to Overview and Genres (DEFAULT_ITEM_FIELDS). */
   fields?: readonly string[];
 }
 
@@ -64,7 +64,7 @@ export async function getPlaylistItems(
     userId: query.userId,
     startIndex: query.startIndex,
     limit: query.limit,
-    fields: query.fields ?? DEFAULT_ITEM_FIELDS,
+    fields: [...new Set([...DEFAULT_ITEM_FIELDS, ...(query.fields ?? [])])],
     enableUserData: true,
   });
   return parseItemsPage(answer, 'GET /Playlists/{playlistId}/Items', true);

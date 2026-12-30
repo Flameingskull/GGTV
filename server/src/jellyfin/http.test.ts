@@ -157,6 +157,20 @@ describe('answers', () => {
     expect(called).toBe(false);
   });
 
+  it('refuses an address without http:// or https://, without calling fetch', async () => {
+    const message = 'the Jellyfin address is not a valid http:// or https:// address';
+    for (const baseUrl of ['jellyfin:8096', 'localhost:8096', 'ftp://host:8096', '192.168.1.5:8096', '']) {
+      const fake = fakeFetch(() => ({ json: {} }));
+      const http = createJellyfinHttp({ baseUrl, apiKey: TEST_API_KEY, clientVersion: '0.1.2', fetch: fake.fetch });
+      const read = await failure(http.getJson('/Items'));
+      expect(read.kind).toBe('network');
+      expect(read.message).toBe(`GET /Items: ${message}`);
+      const write = await failure(http.send('POST', '/Playlists'));
+      expect(write.message).toBe(`POST /Playlists: ${message}`);
+      expect(fake.calls).toHaveLength(0);
+    }
+  });
+
   it('still answers when the log throws', async () => {
     const fake = fakeFetch(() => ({ json: { ok: true } }));
     const http = createJellyfinHttp({
@@ -206,6 +220,14 @@ describe('buildUrl', () => {
         seriesId: null,
       }),
     ).toBe('http://host:8096/jellyfin/Items?fields=Overview%2CGenres&limit=5&recursive=true');
+  });
+
+  it('throws for an address without http:// or https://, and builds one with either', () => {
+    for (const baseUrl of ['jellyfin:8096', 'localhost:8096', 'ftp://host:8096']) {
+      expect(() => buildUrl(baseUrl, '/Items')).toThrow('not a valid http:// or https:// address');
+    }
+    expect(buildUrl('https://jellyfin.example/', '/Items')).toBe('https://jellyfin.example/Items');
+    expect(buildUrl(' HTTP://host:8096 ', '/Items')).toBe('http://host:8096/Items');
   });
 
   it('keeps a query the path already carries', () => {
